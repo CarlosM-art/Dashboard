@@ -7,6 +7,7 @@ import {
 } from '../data/progressionData';
 import {
   AuditLogEntry,
+  LiveKillfeedData,
   PlayerProfile,
   ServerLiveStatus,
   SimulatedMatchSummary,
@@ -759,6 +760,17 @@ export async function fetchLiveServerA2S(force = false): Promise<ServerLiveStatu
     db.serverStatus = updatedStatus;
     writeDatabase(db);
     return updatedStatus;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchLiveKillfeedApi(force = false): Promise<LiveKillfeedData | null> {
+  try {
+    const endpoint = force ? '/api/killfeed?force=1' : '/api/killfeed';
+    const response = await fetch(endpoint, { cache: 'no-store' });
+    if (!response.ok) return null;
+    return (await response.json()) as LiveKillfeedData;
   } catch {
     return null;
   }

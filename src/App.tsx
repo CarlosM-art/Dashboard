@@ -6,6 +6,7 @@ import { Footer } from './components/layout/Footer';
 import { ToastContainer } from './components/layout/ToastContainer';
 import { TopHeader } from './components/layout/TopHeader';
 import { HomeTab } from './components/tabs/HomeTab';
+import { KillfeedTab } from './components/tabs/KillfeedTab';
 import { LoreTab } from './components/tabs/LoreTab';
 import { StaffTab } from './components/tabs/StaffTab';
 import { TutorialsTab } from './components/tabs/TutorialsTab';
@@ -31,6 +32,7 @@ const PortalRouter: React.FC = () => {
       <TopHeader />
       <main className="flex-1">
         {activeTab === 'home' && <HomeTab />}
+        {activeTab === 'killfeed' && <KillfeedTab />}
         {activeTab === 'tutorials' && <TutorialsTab />}
         {activeTab === 'wiki' && <WikiTab />}
         {activeTab === 'vehicles' && <VehiclesTab />}

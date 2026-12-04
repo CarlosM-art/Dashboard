@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getLiveMcbServerStatus } from './a2sQuery.mjs';
+import { getLiveKillfeed } from './killfeedService.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -38,6 +39,23 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/api/killfeed') {
+    try {
+      const force = url.searchParams.get('force') === '1';
+      const data = await getLiveKillfeed(force);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ configured: false, error: String(err), recentKills: [] }));
+    }
+    return;
+  }
+
   let filePath = path.join(distDir, url.pathname === '/' ? 'index.html' : url.pathname);
   if (!filePath.startsWith(distDir) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     filePath = path.join(distDir, 'index.html');
@@ -55,5 +73,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, () => {
-  console.log(`MCB Portal & A2S Server ativo em http://localhost:${port}`);
+  console.log(`MCB Portal, A2S & Killfeed Server ativo em http://localhost:${port}`);
 });

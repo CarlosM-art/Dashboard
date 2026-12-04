@@ -15,6 +15,7 @@ import {
   RefreshCw,
   ScrollText,
   ShieldAlert,
+  Skull,
   Truck,
   Users,
   X,
@@ -22,8 +23,9 @@ import {
 import { useServer } from '../../context/ServerContext';
 import { PortalTab } from '../../types/mcb';
 
-const PUBLIC_NAV_ITEMS: { id: PortalTab; label: string; icon: React.ReactNode }[] = [
+const PUBLIC_NAV_ITEMS: { id: PortalTab; label: string; icon: React.ReactNode; live?: boolean }[] = [
   { id: 'home', label: 'Início', icon: <Home className="w-4 h-4" /> },
+  { id: 'killfeed', label: 'Killfeed', icon: <Skull className="w-4 h-4" />, live: true },
   { id: 'tutorials', label: 'Tutoriais', icon: <BookOpen className="w-4 h-4" /> },
   { id: 'wiki', label: 'Wiki', icon: <FileText className="w-4 h-4" /> },
   { id: 'vehicles', label: 'Veículos', icon: <Truck className="w-4 h-4" /> },
@@ -214,6 +216,9 @@ export const TopHeader: React.FC = () => {
               >
                 <span className={isActive ? 'text-[#F59E0B]' : 'text-slate-400'}>{item.icon}</span>
                 {item.label}
+                {item.live && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] animate-pulse" />
+                )}
               </button>
             );
           })}

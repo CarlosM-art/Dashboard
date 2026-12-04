@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import {
   banOperatorByAdmin,
   fetchInitialPortalState,
+  fetchLiveKillfeedApi,
   fetchLiveServerA2S,
   loginAsDemoAccount,
   loginWithCredentials,
@@ -14,6 +15,7 @@ import {
 } from '../services/serverApi';
 import {
   AuditLogEntry,
+  LiveKillfeedData,
   PlayerProfile,
   PortalTab,
   ServerLiveStatus,
@@ -32,6 +34,9 @@ interface ServerContextValue {
   isLoading: boolean;
   isSyncingA2S: boolean;
   refreshServerA2S: () => Promise<void>;
+  killfeed: LiveKillfeedData | null;
+  isSyncingKillfeed: boolean;
+  refreshKillfeed: () => Promise<void>;
   serverStatus: ServerLiveStatus | null;
   players: PlayerProfile[];
   currentUser: PlayerProfile | null;
@@ -69,6 +74,8 @@ const ServerContext = createContext<ServerContextValue | undefined>(undefined);
 export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncingA2S, setIsSyncingA2S] = useState(false);
+  const [killfeed, setKillfeed] = useState<LiveKillfeedData | null>(null);
+  const [isSyncingKillfeed, setIsSyncingKillfeed] = useState(false);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
@@ -104,6 +111,18 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
+  const refreshKillfeed = useCallback(async (force = true) => {
+    setIsSyncingKillfeed(true);
+    try {
+      const kf = await fetchLiveKillfeedApi(force);
+      if (kf) {
+        setKillfeed(kf);
+      }
+    } finally {
+      setIsSyncingKillfeed(false);
+    }
+  }, []);
+
   useEffect(() => {
     let mounted = true;
     fetchInitialPortalState().then(async ({ db, currentUser: savedUser }) => {
@@ -114,18 +133,22 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setCurrentUser(savedUser);
       setIsLoading(false);
 
-      const live = await fetchLiveServerA2S(false);
-      if (mounted && live) {
-        setServerStatus(live);
-      }
+      const [live, kf] = await Promise.all([
+        fetchLiveServerA2S(false),
+        fetchLiveKillfeedApi(false),
+      ]);
+      if (mounted && live) setServerStatus(live);
+      if (mounted && kf) setKillfeed(kf);
     });
 
     const intervalId = window.setInterval(async () => {
-      const live = await fetchLiveServerA2S(false);
-      if (mounted && live) {
-        setServerStatus(live);
-      }
-    }, 15000);
+      const [live, kf] = await Promise.all([
+        fetchLiveServerA2S(false),
+        fetchLiveKillfeedApi(false),
+      ]);
+      if (mounted && live) setServerStatus(live);
+      if (mounted && kf) setKillfeed(kf);
+    }, 12000);
 
     return () => {
       mounted = false;
@@ -342,6 +365,9 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isLoading,
         isSyncingA2S,
         refreshServerA2S: () => refreshServerA2S(true),
+        killfeed,
+        isSyncingKillfeed,
+        refreshKillfeed: () => refreshKillfeed(true),
         serverStatus,
         players,
         currentUser,

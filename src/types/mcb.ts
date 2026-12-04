@@ -6,6 +6,7 @@ export type BadgeRarity = 'Comum' | 'Rara' | 'Épica' | 'Lendária';
 
 export type PortalTab =
   | 'home'
+  | 'killfeed'
   | 'tutorials'
   | 'wiki'
   | 'vehicles'
@@ -14,6 +15,60 @@ export type PortalTab =
   | 'staff'
   | 'dashboard'
   | 'admin';
+
+export interface LiveKillEvent {
+  id: string;
+  time: string;
+  kind: 'PVP' | 'TEAMKILL' | 'SUICIDE' | 'ENVIRONMENT';
+  killerName: string;
+  killerUuid: string | null;
+  killerFactionCode: string;
+  killerFaction: string;
+  victimName: string;
+  victimUuid: string;
+  victimFactionCode: string;
+  victimFaction: string;
+  distanceM: number | null;
+  damageType: string;
+  damageLabel: string;
+  hitZone: string;
+  hitZoneLabel: string;
+  isHeadshot: boolean;
+  isTeamkill: boolean;
+}
+
+export interface LiveSessionTopKiller {
+  uuid: string;
+  nickname: string;
+  factionCode: string;
+  factionLabel: string;
+  kills: number;
+  deaths: number;
+  teamkills: number;
+  headshots: number;
+  longestKillM: number;
+}
+
+export interface LiveKillfeedData {
+  configured: boolean;
+  error?: string;
+  syncedAt?: string;
+  sessionFolder?: string;
+  summary: {
+    totalEvents: number;
+    afuKills: number;
+    afrfKills: number;
+    totalHeadshots: number;
+    totalTeamkills: number;
+    longestShot: {
+      distanceM: number;
+      killer: string | null;
+      victim: string | null;
+    };
+  } | null;
+  topKillers: LiveSessionTopKiller[];
+  recentKills: LiveKillEvent[];
+}
 
 export interface BanDetails {
   reason: string;

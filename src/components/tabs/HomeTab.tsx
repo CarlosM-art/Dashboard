@@ -9,6 +9,7 @@ import {
   Medal,
   Radio,
   Shield,
+  Skull,
   Target,
   Truck,
   Users,
@@ -19,6 +20,7 @@ import { calculateKdRatio } from '../../data/progressionData';
 export const HomeTab: React.FC = () => {
   const {
     serverStatus,
+    killfeed,
     players,
     currentUser,
     setActiveTab,
@@ -321,6 +323,72 @@ export const HomeTab: React.FC = () => {
             >
               Conhecer a Staff Atual →
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* KILLFEED AO VIVO NA HOME (ÚLTIMOS 6 ABATES REAIS DO SERVIDOR) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="hud-card rounded-lg p-6 border-[#EF4444]/30 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="font-mono text-xs uppercase tracking-widest text-[#EF4444] flex items-center gap-2">
+                <Skull className="w-4 h-4" /> TRANSMISSÃO DE COMBATE EM TEMPO REAL
+              </div>
+              <h2 className="font-display font-bold text-2xl text-white mt-0.5">
+                ÚLTIMOS ABATES NO SERVIDOR
+                {killfeed?.summary
+                  ? ` (AFU ${killfeed.summary.afuKills} × ${killfeed.summary.afrfKills} AFRF)`
+                  : ''}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('killfeed')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[#1A212B] hover:bg-[#4B6B43]/30 border border-[#232B35] hover:border-[#4B6B43] font-mono text-xs text-[#F59E0B] font-semibold transition-colors self-start sm:self-auto"
+            >
+              <span>Abrir Killfeed Completo &amp; Top 10 da Partida</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {(killfeed?.recentKills ?? []).slice(0, 6).map((ev) => (
+              <div
+                key={ev.id}
+                className={`rounded p-3 border flex items-center justify-between gap-2 text-xs ${
+                  ev.isTeamkill
+                    ? 'bg-[#261114] border-[#EF4444]/50'
+                    : 'bg-[#0B0E11] border-[#232B35]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-mono text-[10px] text-slate-500">[{ev.time}]</span>
+                  <span className="font-semibold text-white truncate max-w-[115px]">
+                    {ev.killerName}
+                  </span>
+                  <span className="text-slate-500">→</span>
+                  <span className="font-semibold text-slate-300 truncate max-w-[115px]">
+                    {ev.victimName}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
+                  {ev.isTeamkill && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#EF4444] text-white font-bold">
+                      TK
+                    </span>
+                  )}
+                  {ev.isHeadshot && !ev.isTeamkill && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/50">
+                      HS
+                    </span>
+                  )}
+                  {ev.distanceM != null && (
+                    <span className="text-[#06B6D4] font-semibold">{ev.distanceM}m</span>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
