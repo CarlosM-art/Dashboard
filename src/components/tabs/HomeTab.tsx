@@ -60,12 +60,12 @@ export const HomeTab: React.FC = () => {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#141920] border border-[#4B6B43]/80 font-mono text-xs text-emerald-300">
               <Radio className="w-3.5 h-3.5 text-[#F59E0B]" />
               <span>
-                {serverStatus?.seasonName ?? 'Temporada 04: Frente Leste — Ucrânia vs Rússia'} • ATIVA
+                {serverStatus?.seasonName ?? 'Temporada 04: Frente Leste — UK vs RUS'} • ATIVA
               </span>
             </div>
 
             <h1 className="font-display font-bold text-4xl sm:text-6xl leading-[1.05] tracking-wide text-white">
-              GUERRA MODERNA <span className="text-[#F59E0B]">UCRÂNIA VS RÚSSIA</span> NA COMUNIDADE
+              COMBATE MODERNO <span className="text-[#F59E0B]">UK VS RUS</span> NA COMUNIDADE
               BRASILEIRA
             </h1>
 
@@ -243,7 +243,7 @@ export const HomeTab: React.FC = () => {
                 <Crosshair className="w-5 h-5" />
               </div>
               <h3 className="font-display font-bold text-xl text-white">
-                Arsenal OTAN vs Pacto Leste
+                Arsenal UK vs RUS
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Opere fuzis M4A1 Block II, CZ Bren 2, AK-12 Ratnik e metralhadoras PKP Pecheneg com
@@ -338,7 +338,7 @@ export const HomeTab: React.FC = () => {
               <h2 className="font-display font-bold text-2xl text-white mt-0.5">
                 ÚLTIMOS ABATES NO SERVIDOR
                 {killfeed?.summary
-                  ? ` (AFU ${killfeed.summary.afuKills} × ${killfeed.summary.afrfKills} AFRF)`
+                  ? ` (UK ${killfeed.summary.afuKills} × ${killfeed.summary.afrfKills} RUS)`
                   : ''}
               </h2>
             </div>

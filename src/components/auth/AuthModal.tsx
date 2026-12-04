@@ -26,7 +26,7 @@ export const AuthModal: React.FC = () => {
   const [nickname, setNickname] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [faction, setFaction] = useState<PlayerProfile['faction']>('AFU — Forças Armadas da Ucrânia');
+  const [faction, setFaction] = useState<PlayerProfile['faction']>('UK — Ucrânia');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -220,15 +220,8 @@ export const AuthModal: React.FC = () => {
                   onChange={(e) => setFaction(e.target.value as PlayerProfile['faction'])}
                   className="w-full px-3.5 py-2.5 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#4B6B43] focus:outline-none text-sm text-white"
                 >
-                  <option value="AFU — Forças Armadas da Ucrânia">
-                    AFU — Forças Armadas da Ucrânia
-                  </option>
-                  <option value="LEG — Legião Internacional">
-                    LEG — Legião Internacional
-                  </option>
-                  <option value="AFRF — Forças Armadas da Rússia">
-                    AFRF — Forças Armadas da Rússia
-                  </option>
+                  <option value="UK — Ucrânia">UK — Ucrânia</option>
+                  <option value="RUS — Rússia">RUS — Rússia</option>
                 </select>
               </div>
             )}

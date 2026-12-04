@@ -35,11 +35,24 @@ const HITZONE_LABELS = {
 
 function normalizeFaction(rawFaction) {
   const code = (rawFaction || '').toUpperCase();
-  if (code === 'US' || code === 'AFU' || code === 'UA' || code === 'NATO' || code === 'CDF') {
-    return { code: 'AFU', label: 'Ucrânia (AFU)' };
+  if (
+    code === 'US' ||
+    code === 'UK' ||
+    code === 'AFU' ||
+    code === 'UA' ||
+    code === 'NATO' ||
+    code === 'CDF'
+  ) {
+    return { code: 'UK', label: 'Ucrânia (UK)' };
   }
-  if (code === 'USSR' || code === 'RU' || code === 'AFRF' || code.includes('AFRF')) {
-    return { code: 'AFRF', label: 'Rússia (AFRF)' };
+  if (
+    code === 'USSR' ||
+    code === 'RUS' ||
+    code === 'RU' ||
+    code === 'AFRF' ||
+    code.includes('AFRF')
+  ) {
+    return { code: 'RUS', label: 'Rússia (RUS)' };
   }
   return { code: code || 'OUTRO', label: rawFaction || 'Independente' };
 }
@@ -138,8 +151,8 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
             victim: victimName.trim(),
           };
         }
-        if (killerFaction.code === 'AFU') afuKills += 1;
-        if (killerFaction.code === 'AFRF') afrfKills += 1;
+        if (killerFaction.code === 'UK') afuKills += 1;
+        if (killerFaction.code === 'RUS') afrfKills += 1;
       }
 
       seq += 1;

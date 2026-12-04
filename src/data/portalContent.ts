@@ -21,18 +21,18 @@ export const TUTORIALS_DATA: TutorialStep[] = [
     id: 'tut-instalacao',
     stage: 'Iniciante',
     duration: '8 min',
-    title: '1. Alistamento e Download do Modpack MCB (Ucrânia vs Rússia)',
+    title: '1. Alistamento e Download do Modpack MCB (UK vs RUS)',
     summary:
       'Como localizar o servidor no Arma Reforger, baixar automaticamente os mods do teatro Leste Europeu no Modern Conflict Brasil e evitar erros de sincronização.',
     steps: [
       'Abra o Arma Reforger e acesse o menu Multiplayer -> Comunitários.',
       'Pesquise por "MCB — Modern Conflict Brasil" ou conecte diretamente pelo endereço jogar.modernconflictbrasil.com.br.',
-      'Ao clicar em Entrar, o gerenciador nativo baixará o pacote MCB_EASTERN_FRONT, veículos blindados NATO/RU e armamentos modernos (~6.8 GB).',
+      'Ao clicar em Entrar, o gerenciador nativo baixará o pacote MCB_EASTERN_FRONT, veículos blindados UK/RUS e armamentos modernos (~6.8 GB).',
       'Mantenha pelo menos 15 GB livres em SSD NVMe para evitar travamentos no carregamento de trincheiras, estepes e zonas industriais.',
     ],
     keybinds: [
       { keys: 'ESC -> Workshop', action: 'Verificar integridade dos addons instalados' },
-      { keys: 'F1 (No Lobby)', action: 'Selecionar facção (Ucrânia AFU ou Rússia AFRF) e pelotão' },
+      { keys: 'F1 (No Lobby)', action: 'Selecionar facção (UK ou RUS) e pelotão' },
     ],
     proTip:
       'Caso ocorra erro de "Addon Version Mismatch" após atualização semanal, apague apenas a pasta cache do mod desatualizado na oficina do jogo e reconecte.',
@@ -68,7 +68,7 @@ export const TUTORIALS_DATA: TutorialStep[] = [
       'Como funcionam os papéis dentro de um Grupo de Combate (GC), identificação visual positiva (PID) por braçadeiras e limpeza de trincheiras.',
     steps: [
       'Todo jogador deve ingressar em um Esquadrão ativo e respeitar sua função (Líder de GC, Médico, Operador AT NLAW/RPG, Atirador Designado ou Engenheiro).',
-      'Identifique a fita de identificação antes de atirar (PID): forças da Ucrânia (AFU/Legião) usam fitas AZUIS, AMARELAS ou VERDES; forças da Rússia (AFRF) usam fitas VERMELHAS ou BRANCAS.',
+      'Identifique a fita de identificação antes de atirar (PID): a facção UK usa fitas AZUIS, AMARELAS ou VERDES; a facção RUS usa fitas VERMELHAS ou BRANCAS.',
       'Ao avançar por linhas de árvores (treelines) no Donbas, mantenha espaçamento de 10 metros contra drones FPV e barragens de morteiro.',
       'Em limpeza de trincheiras, avance sempre em dupla usando granadas de fragmentação antes de dobrar cada esquina ("pie the corner").',
     ],
@@ -150,7 +150,7 @@ export const WIKI_ARTICLES: WikiArticle[] = [
       {
         heading: 'Fogo Amigo (Teamkill) e Base Principal',
         points: [
-          'Todo disparo requer identificação positiva da fita/uniforme (Azul/Amarelo para Ucrânia vs Vermelho/Branco para Rússia). Em caso de TK acidental, peça desculpas imediatamente e preste socorro médico.',
+          'Todo disparo requer identificação positiva da fita/uniforme (Azul/Amarelo para UK vs Vermelho/Branco para RUS). Em caso de TK acidental, peça desculpas imediatamente e preste socorro médico.',
           'Destruir, roubar ou desperdiçar helicópteros e blindados na base principal (Main Base) configura Anti-Jogo grave.',
           'É estritamente proibido campar a Base Principal fixa do adversário (Main Base Camping) num raio de 600 metros.',
         ],
@@ -215,18 +215,18 @@ export const WIKI_ARTICLES: WikiArticle[] = [
     ],
   },
   {
-    id: 'wiki-faccoes-afu',
+    id: 'wiki-faccoes-uk',
     category: 'Facções',
     code: 'FAC-01',
-    title: 'AFU — Forças Armadas da Ucrânia & Legião Internacional',
-    summary: 'Doutrina defensiva móvel, arsenal padrão OTAN (M4A1, Bren 2, HK416) e blindados ocidentais Leopard 2A6 / Bradley.',
+    title: 'Facção UK — Doutrina, Fitas e Equipamento Padrão',
+    summary: 'Doutrina defensiva móvel, arsenal padrão UK (M4A1, Bren 2, HK416) e blindados Leopard 2A6 / M2A2 Bradley.',
     updatedAt: 'Teatro Leste',
-    tags: ['ucrânia', 'afu', 'legião', 'otan', 'bradley', 'leopard', 'facção'],
+    tags: ['uk', 'bradley', 'leopard', 'm4a1', 'facção'],
     sections: [
       {
-        heading: 'Doutrina e Equipamento Padrão',
+        heading: 'Doutrina e Equipamento Padrão (UK)',
         points: [
-          'Combina brigadas mecanizadas ucranianas com voluntários da Legião Internacional (incluindo esquadrões lusófonos/brasileiros).',
+          'Identificação em campo: braçadeiras e fitas de capacete nas cores AZUL, AMARELA ou VERDE.',
           'Armamento padrão: carabinas M4A1 Block II, HK416A5, CZ Bren 2, fuzis de precisão M110 SASS e sistemas antitanque NLAW / Javelin.',
           'Frota blindada de destaque: IFV M2A2 Bradley com canhão Bushmaster 25mm, MBT Leopard 2A6 e viaturas Humvee M1151 blindadas.',
         ],
@@ -234,18 +234,18 @@ export const WIKI_ARTICLES: WikiArticle[] = [
     ],
   },
   {
-    id: 'wiki-faccoes-afrf',
+    id: 'wiki-faccoes-rus',
     category: 'Facções',
     code: 'FAC-02',
-    title: 'AFRF — Forças Armadas da Federação Russa',
+    title: 'Facção RUS — Doutrina, Fitas e Equipamento Padrão',
     summary: 'Doutrina de assalto blindado pesado, poder de fogo massivo de artilharia e arsenal Ratnik modernizado (AK-12, PKP, T-90M).',
     updatedAt: 'Teatro Leste',
-    tags: ['rússia', 'afrf', 'ratnik', 'ak-12', 't-90m', 'facção'],
+    tags: ['rus', 'ratnik', 'ak-12', 't-90m', 'facção'],
     sections: [
       {
-        heading: 'Doutrina e Poder de Fogo Pesado',
+        heading: 'Doutrina e Poder de Fogo Pesado (RUS)',
         points: [
-          'Foco em superioridade de blindados pesados, aviação de ataque rasante e saturação de fogo com metralhadoras PKP e lança-granadas.',
+          'Identificação em campo: braçadeiras e fitas táticas nas cores VERMELHA ou BRANCA.',
           'Armamento padrão: fuzis Kalashnikov AK-12 Ratnik 5.45mm, AK-103 7.62mm, metralhadoras PKP Pecheneg e RPG-7VL Tandem.',
           'Frota blindada de destaque: carro de combate T-90M Proryv com blindagem reativa Relikt, BTR-82A 30mm, GAZ Tigr-M e helicópteros Mi-24P Hind.',
         ],
@@ -296,10 +296,10 @@ export const WIKI_ARTICLES: WikiArticle[] = [
 export const VEHICLES_DATA: VehicleSpec[] = [
   {
     id: 'veh-leopard2',
-    name: 'Leopard 2A6 (AFU)',
+    name: 'Leopard 2A6 (UK)',
     designation: 'MBT Ocidental // Ponta de Lança',
     category: 'Blindados Pesados',
-    faction: 'AFU — Forças Armadas da Ucrânia',
+    faction: 'Facção UK',
     supplyCost: 1750,
     crew: '3 Operadores (Mot / Art / Cmd)',
     primaryArmament: 'Canhão Rheinmetall L/55 120mm + MG3 7.62mm',
@@ -309,10 +309,10 @@ export const VEHICLES_DATA: VehicleSpec[] = [
   },
   {
     id: 'veh-t90m',
-    name: 'T-90M Proryv-3 (AFRF)',
+    name: 'T-90M Proryv-3 (RUS)',
     designation: 'MBT Pesado // Blindagem Reativa Relikt',
     category: 'Blindados Pesados',
-    faction: 'AFRF — Forças Armadas da Rússia',
+    faction: 'Facção RUS',
     supplyCost: 1750,
     crew: '3 Operadores (Mot / Art / Cmd)',
     primaryArmament: 'Canhão 2A46M-5 125mm + Míssil Refleks + Kord 12.7mm',
@@ -325,7 +325,7 @@ export const VEHICLES_DATA: VehicleSpec[] = [
     name: 'M2A2 Bradley ODS-SA',
     designation: 'IFV de Assalto // Caça-Blindados',
     category: 'Blindados Pesados',
-    faction: 'AFU & Legião Internacional',
+    faction: 'Facção UK',
     supplyCost: 1350,
     crew: '3 Tripulantes + 6 Fuzileiros',
     primaryArmament: 'Canhão Bushmaster 25mm + Lança-Mísseis Duplo TOW-2B',
@@ -338,7 +338,7 @@ export const VEHICLES_DATA: VehicleSpec[] = [
     name: 'Mil Mi-8MTV-5 Hip',
     designation: 'Aviação Tática // Assalto Aeromóvel & Suprimentos',
     category: 'Helicópteros',
-    faction: 'Ambas as Facções (Pintura Dedicada)',
+    faction: 'Ambas as Facções (UK / RUS)',
     supplyCost: 1100,
     crew: '2 Pilotos + 1 Artilheiro + 14 Tropas',
     primaryArmament: 'Metralhadora Frontal PKT + Casulos de Foguetes S-8 (Opcional)',
@@ -351,7 +351,7 @@ export const VEHICLES_DATA: VehicleSpec[] = [
     name: 'Mil Mi-24P Hind-F',
     designation: 'Helicóptero de Ataque Blindado',
     category: 'Helicópteros',
-    faction: 'AFRF & Aviação de Assalto',
+    faction: 'Facção RUS',
     supplyCost: 1850,
     crew: '1 Piloto + 1 Operador de Armas (WSO)',
     primaryArmament: 'Canhão Duplo GSh-30K 30mm + Foguetes 80mm + Ataka ATGM',
@@ -364,7 +364,7 @@ export const VEHICLES_DATA: VehicleSpec[] = [
     name: 'M1151A1 Up-Armored Humvee',
     designation: 'Viatura Tática Blindada 4x4',
     category: 'Viaturas Leves',
-    faction: 'AFU & Legião Internacional',
+    faction: 'Facção UK',
     supplyCost: 580,
     crew: '1 Motorista + 1 Artilheiro + 3 Operadores',
     primaryArmament: 'Torre Blindada com Browning M2HB .50 BMG',
@@ -377,7 +377,7 @@ export const VEHICLES_DATA: VehicleSpec[] = [
     name: 'GAZ-233114 Tigr-M Arbalet',
     designation: 'Viatura Blindada de Reconhecimento Russo',
     category: 'Viaturas Leves',
-    faction: 'AFRF — Forças Armadas da Rússia',
+    faction: 'Facção RUS',
     supplyCost: 620,
     crew: '2 Tripulantes + 4 Operadores Spetsnaz',
     primaryArmament: 'Estação Remota Arbalet-DM com Kord 12.7mm',
@@ -390,7 +390,7 @@ export const VEHICLES_DATA: VehicleSpec[] = [
     name: 'Lancha Blindada CB90H (Operações no Dnipro)',
     designation: 'Assalto Anfíbio & Travessia Fluvial',
     category: 'Embarcações',
-    faction: 'Operações Especiais / Fuzileiros',
+    faction: 'Ambas as Facções (UK / RUS)',
     supplyCost: 780,
     crew: '2 Tripulantes + 12 Fuzileiros',
     primaryArmament: 'Estação .50 BMG Frontal + 2x 7.62mm na Popa',
@@ -404,7 +404,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
   {
     id: 'wpn-m4a1',
     name: 'M4A1 Block II SOPMOD 5.56mm',
-    origin: 'EUA / Padrão AFU & Legião',
+    origin: 'Padrão Facção UK',
     category: 'Fuzis de Assalto',
     caliber: '5.56×45mm NATO',
     fireRateRpm: 780,
@@ -417,7 +417,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
   {
     id: 'wpn-ak12',
     name: 'Kalashnikov AK-12 Ratnik',
-    origin: 'Rússia / Padrão AFRF',
+    origin: 'Padrão Facção RUS',
     category: 'Fuzis de Assalto',
     caliber: '5.45×39mm 7N10',
     fireRateRpm: 700,
@@ -430,7 +430,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
   {
     id: 'wpn-bren2',
     name: 'CZ Bren 2 Ms Tático',
-    origin: 'Rep. Tcheca / Legião Internacional',
+    origin: 'Assalto Facção UK',
     category: 'Fuzis de Assalto',
     caliber: '5.56×45mm NATO',
     fireRateRpm: 850,
@@ -443,7 +443,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
   {
     id: 'wpn-ak103',
     name: 'Kalashnikov AK-103 Modernizado',
-    origin: 'Rússia / Tropas de Assalto',
+    origin: 'Assalto Facção RUS',
     category: 'Fuzis de Assalto',
     caliber: '7.62×39mm PS',
     fireRateRpm: 600,
@@ -456,7 +456,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
   {
     id: 'wpn-m110',
     name: 'Knight’s M110 SASS DMR',
-    origin: 'EUA / Atirador Designado AFU',
+    origin: 'Atirador Designado UK',
     category: 'Precisão/Snipers',
     caliber: '7.62×51mm NATO Match',
     fireRateRpm: 280,
@@ -508,7 +508,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
   {
     id: 'wpn-minimi',
     name: 'FN Minimi Mk3 (M249)',
-    origin: 'Bélgica / Apoio de Esquadrão OTAN',
+    origin: 'Apoio de Esquadrão UK',
     category: 'Apoio Pesado',
     caliber: '5.56×45mm NATO',
     fireRateRpm: 800,
@@ -521,7 +521,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
   {
     id: 'wpn-pkp',
     name: 'PKP Pecheneg 7.62mm',
-    origin: 'Rússia / Apoio Pesado AFRF',
+    origin: 'Apoio Pesado RUS',
     category: 'Apoio Pesado',
     caliber: '7.62×54mmR',
     fireRateRpm: 650,
@@ -546,21 +546,21 @@ export const LORE_CHAPTERS: LoreChapter[] = [
       'Nas primeiras horas da ofensiva, formações de helicópteros russos voando a baixa altitude sobre o Rio Dnipro desembarcaram tropas aerotransportadas VDV para estabelecer uma ponte aérea direta.',
       'Brigadas de reação rápida da Ucrânia responderam com artilharia pesada e contra-ataques mecanizados, transformando o terminal de cargas em um dos combates de infantaria mais intensos do século XXI.',
     ],
-    keyFactions: ['AFU — Forças Armadas da Ucrânia', 'AFRF — Tropas VDV Russas'],
+    keyFactions: ['Facção UK', 'Facção RUS'],
   },
   {
     id: 'lore-kharkiv',
     year: 'FASE 02',
     operationCode: 'CONTRAOFENSIVA RELÂMPAGO',
-    title: 'Rompimento de Linhas em Kharkiv e chegada da Legião',
+    title: 'Rompimento de Linhas em Kharkiv',
     location: 'Oblast de Kharkiv — Eixo Kupiansk & Izium',
     summary:
-      'Unidades móveis velozes equipadas com Humvees e blindados ocidentais exploram brechas nas linhas defensivas, somando voluntários internacionais ao front.',
+      'Unidades móveis da facção UK equipadas com Humvees e blindados velozes exploram brechas nas linhas defensivas da facção RUS.',
     narrative: [
-      'Com a chegada de armamentos antitanque de última geração e a formação da Legião Internacional — integrando veteranos de diversos países, incluindo operadores brasileiros —, a guerra ganha velocidade mecanizada.',
+      'Com o emprego coordenado de sistemas antitanque portáteis e esquadrões motorizados rápidos, o front nordeste torna-se uma guerra de manobra intensa entre UK e RUS.',
       'Comboios rápidos cortaram rotas ferroviárias vitais de suprimento, provando no campo de batalha que logística e comunicação criptografada decidem campanhas inteiras.',
     ],
-    keyFactions: ['AFU — Forças Armadas da Ucrânia', 'LEG — Legião Internacional', 'AFRF'],
+    keyFactions: ['Facção UK', 'Facção RUS'],
   },
   {
     id: 'lore-bakhmut',
@@ -574,7 +574,7 @@ export const LORE_CHAPTERS: LoreChapter[] = [
       'No coração do Donbas, a guerra converteu-se em uma batalha implacável de atrito urbano. Cada prédio residencial, fábrica metalúrgica e cruzamento virou uma fortaleza disputada a curta distância.',
       'Submetralhadoras silenciadas, granadas de mão, snipers posicionados em andares altos e evacuações médicas noturnas definiram a rotina dos esquadrões em combate.',
     ],
-    keyFactions: ['AFU — Brigadas Urbanas', 'AFRF — Unidades de Assalto'],
+    keyFactions: ['Facção UK', 'Facção RUS'],
   },
   {
     id: 'lore-zaporizhzhia',
@@ -588,7 +588,7 @@ export const LORE_CHAPTERS: LoreChapter[] = [
       'Nas vastas planícies abertas do sul ucraniano, engenharia de combate e armas combinadas tornaram-se questão de sobrevivência: avançar sem sapadores ou cobertura antiaérea significa destruição imediata.',
       'Simultaneamente, destacamentos anfíbios cruzam o Rio Dnipro em lanchas rápidas CB90 e botes Zodiac para abrir novas frentes na margem oposta.',
     ],
-    keyFactions: ['AFU', 'LEG — Legião Internacional', 'AFRF — Exército Combinado'],
+    keyFactions: ['Facção UK', 'Facção RUS'],
   },
   {
     id: 'lore-atual',
@@ -602,7 +602,7 @@ export const LORE_CHAPTERS: LoreChapter[] = [
       'Toda a campanha da Temporada 04 reproduz fielmente os equipamentos, uniformes com fitas táticas, blindados e desafios logísticos do conflito Ucrânia vs Rússia no Arma Reforger.',
       'Escolha sua facção, coordene seu Grupo de Combate pelo rádio, erga FOBs nas linhas de árvores e escreva seu histórico de patente no Modern Conflict Brasil.',
     ],
-    keyFactions: ['Comunidade MCB Brasil', 'AFU / Legião', 'AFRF'],
+    keyFactions: ['Comunidade MCB Brasil', 'Facção UK', 'Facção RUS'],
   },
 ];
 
@@ -613,10 +613,10 @@ export const STAFF_MEMBERS: StaffMember[] = [
     callsign: 'ALFA-01',
     roleGroup: 'Fundadores',
     roleTitle: 'Fundador & Diretor Geral MCB',
-    specialty: 'Arquitetura Enfusion, Balanceamento OTAN vs RU & Direção Geral',
+    specialty: 'Arquitetura Enfusion, Balanceamento UK vs RUS & Direção Geral',
     shift: '18:00 — 01:00 BRT',
     isOnline: true,
-    bio: 'Idealizador do servidor Modern Conflict Brasil e responsável pela curadoria de mods do teatro Ucrânia vs Rússia e infraestrutura dedicada.',
+    bio: 'Idealizador do servidor Modern Conflict Brasil e responsável pela curadoria de mods do teatro UK vs RUS e infraestrutura dedicada.',
   },
   {
     id: 'stf-2',
@@ -649,7 +649,7 @@ export const STAFF_MEMBERS: StaffMember[] = [
     specialty: 'Gestão de Tickets, Integração de Recrutas & Moderação Geral',
     shift: '16:00 — 23:00 BRT',
     isOnline: false,
-    bio: 'Responsável pelo acolhimento de novos esquadrões, organização da Wiki oficial e equilíbrio entre as facções AFU e AFRF.',
+    bio: 'Responsável pelo acolhimento de novos esquadrões, organização da Wiki oficial e equilíbrio entre as facções UK e RUS.',
   },
   {
     id: 'stf-5',

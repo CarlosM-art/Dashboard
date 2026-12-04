@@ -130,7 +130,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
   {
     id: 'lenda-leste',
     name: 'Lenda do Front Leste',
-    description: 'Honraria máxima do MCB reservada a comandantes invictos nas campanhas da Ucrânia vs Rússia.',
+    description: 'Honraria máxima do MCB reservada a comandantes invictos nas campanhas UK vs RUS.',
     requirementText: 'Vença 60 partidas táticas oficiais',
     rarity: 'Lendária',
     iconKey: 'crown',

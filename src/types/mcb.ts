@@ -103,10 +103,7 @@ export interface PlayerProfile {
   password: string;
   role: UserRole;
   callsign: string;
-  faction:
-    | 'AFU — Forças Armadas da Ucrânia'
-    | 'LEG — Legião Internacional'
-    | 'AFRF — Forças Armadas da Rússia';
+  faction: 'UK — Ucrânia' | 'RUS — Rússia';
   avatarCode: string;
   level: number;
   rank: string;

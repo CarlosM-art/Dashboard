@@ -63,7 +63,7 @@ export const VehiclesTab: React.FC = () => {
       <div className="hud-card hud-corners rounded-lg p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="font-mono text-xs uppercase tracking-widest text-[#F59E0B] flex items-center gap-2">
-            <Gauge className="w-4 h-4" /> FROTA BLINDADA, AÉREA &amp; ANFÍBIA (OTAN VS RU)
+            <Gauge className="w-4 h-4" /> FROTA BLINDADA, AÉREA &amp; ANFÍBIA (UK VS RUS)
           </div>
           <h1 className="font-display font-bold text-3xl text-white mt-1">
             CATÁLOGO DE VEÍCULOS TÁTICOS MCB

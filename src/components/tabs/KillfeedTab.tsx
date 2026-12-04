@@ -14,17 +14,17 @@ import { useServer } from '../../context/ServerContext';
 type KillFilter = 'ALL' | 'PVP' | 'HEADSHOT' | 'EXPLOSIVE' | 'TEAMKILL';
 
 function FactionPill({ code, label }: { code: string; label: string }) {
-  if (code === 'AFU') {
+  if (code === 'UK') {
     return (
       <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/50 text-sky-300 shrink-0">
-        AFU
+        UK
       </span>
     );
   }
-  if (code === 'AFRF') {
+  if (code === 'RUS') {
     return (
       <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EF4444]/15 border border-[#EF4444]/50 text-red-300 shrink-0">
-        AFRF
+        RUS
       </span>
     );
   }
@@ -97,14 +97,14 @@ export const KillfeedTab: React.FC = () => {
           </button>
         </div>
 
-        {/* Barra de Domínio de Baixas na Partida: AFU vs AFRF */}
+        {/* Barra de Domínio de Baixas na Partida: UK vs RUS */}
         {summary && (
           <div className="space-y-2.5 pt-2 border-t border-[#232B35]">
             <div className="flex items-center justify-between font-mono text-xs sm:text-sm">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-sm bg-sky-400" />
                 <span className="text-sky-300 font-bold">
-                  UCRÂNIA (AFU): {summary.afuKills} ABATES
+                  UCRÂNIA (UK): {summary.afuKills} ABATES
                 </span>
               </div>
               <span className="text-slate-400 text-xs hidden sm:inline">
@@ -112,7 +112,7 @@ export const KillfeedTab: React.FC = () => {
               </span>
               <div className="flex items-center gap-2">
                 <span className="text-red-300 font-bold">
-                  RÚSSIA (AFRF): {summary.afrfKills} ABATES
+                  RÚSSIA (RUS): {summary.afrfKills} ABATES
                 </span>
                 <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444]" />
               </div>
