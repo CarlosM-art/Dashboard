@@ -13,8 +13,23 @@ import {
   UserRole,
 } from '../types/mcb';
 
-const STORAGE_DB_KEY = 'mcb_portal_db_v2';
-const STORAGE_SESSION_KEY = 'mcb_session_user_id_v2';
+const STORAGE_DB_KEY = 'mcb_portal_db_v3';
+const STORAGE_SESSION_KEY = 'mcb_session_user_id_v3';
+
+export interface RealA2sApiPayload {
+  online: boolean;
+  name: string;
+  connectAddress: string;
+  a2sAddress: string;
+  map: string;
+  game?: string;
+  players: number;
+  maxPlayers: number;
+  bots: number;
+  pingMs: number | null;
+  version: string | null;
+  queriedAt: string;
+}
 
 export interface PersistedPortalDatabase {
   serverStatus: ServerLiveStatus;
@@ -320,17 +335,21 @@ function createInitialDatabase(): PersistedPortalDatabase {
   ];
 
   const initialStatus: ServerLiveStatus = {
-    name: 'MCB #01 — MODERN CONFLICT BRASIL [OFICIAL | PT-BR]',
-    ip: 'jogar.modernconflictbrasil.com.br',
-    region: 'BR-SAO (14ms)',
+    name: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL ULTRA HARDCORE #1',
+    ip: '45.146.81.11:26920',
+    a2sAddress: '45.146.81.11:27071',
+    region: 'BR/LATAM',
     tickrate: 60,
     isOnline: true,
-    currentMap: SERVER_MAPS[0],
-    availableMaps: SERVER_MAPS,
-    onlinePlayers: 68,
-    maxPlayers: 100,
+    currentMap: 'Orlivka 7',
+    availableMaps: ['Orlivka 7', ...SERVER_MAPS],
+    onlinePlayers: 0,
+    maxPlayers: 128,
     seasonName: 'Temporada 04: Frente Leste — Ucrânia vs Rússia',
-    missionTimeRemaining: '01:42:18',
+    missionTimeRemaining: 'AO VIVO',
+    pingMs: null,
+    serverVersion: null,
+    isLiveA2S: false,
   };
 
   const initialLogs: AuditLogEntry[] = [
@@ -428,10 +447,12 @@ export async function loginWithCredentials(
 
   if (found.status === 'offline') {
     found.status = 'online';
-    db.serverStatus.onlinePlayers = Math.min(
-      db.serverStatus.maxPlayers,
-      db.serverStatus.onlinePlayers + 1
-    );
+    if (!db.serverStatus.isLiveA2S) {
+      db.serverStatus.onlinePlayers = Math.min(
+        db.serverStatus.maxPlayers,
+        db.serverStatus.onlinePlayers + 1
+      );
+    }
     writeDatabase(db);
   }
 
@@ -458,10 +479,12 @@ export async function loginAsDemoAccount(role: UserRole): Promise<{
     user.banDetails = undefined;
   } else if (user.status === 'offline') {
     user.status = 'online';
-    db.serverStatus.onlinePlayers = Math.min(
-      db.serverStatus.maxPlayers,
-      db.serverStatus.onlinePlayers + 1
-    );
+    if (!db.serverStatus.isLiveA2S) {
+      db.serverStatus.onlinePlayers = Math.min(
+        db.serverStatus.maxPlayers,
+        db.serverStatus.onlinePlayers + 1
+      );
+    }
   }
 
   writeDatabase(db);
@@ -522,10 +545,12 @@ export async function registerOperatorAccount(
   };
 
   db.players.unshift(newPlayer);
-  db.serverStatus.onlinePlayers = Math.min(
-    db.serverStatus.maxPlayers,
-    db.serverStatus.onlinePlayers + 1
-  );
+  if (!db.serverStatus.isLiveA2S) {
+    db.serverStatus.onlinePlayers = Math.min(
+      db.serverStatus.maxPlayers,
+      db.serverStatus.onlinePlayers + 1
+    );
+  }
   writeDatabase(db);
   localStorage.setItem(STORAGE_SESSION_KEY, newPlayer.id);
 
@@ -634,7 +659,7 @@ export async function banOperatorByAdmin(params: {
     notes: params.notes?.trim() || undefined,
   };
 
-  if (wasOnline && db.serverStatus.onlinePlayers > 0) {
+  if (wasOnline && !db.serverStatus.isLiveA2S && db.serverStatus.onlinePlayers > 0) {
     db.serverStatus.onlinePlayers -= 1;
   }
 
@@ -700,6 +725,43 @@ export async function updateActiveServerMap(params: {
 
   writeDatabase(db);
   return db;
+}
+
+export async function fetchLiveServerA2S(force = false): Promise<ServerLiveStatus | null> {
+  try {
+    const endpoint = force ? '/api/server-status?force=1' : '/api/server-status';
+    const response = await fetch(endpoint, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as RealA2sApiPayload;
+
+    const db = readDatabase();
+    const allMaps = Array.from(
+      new Set([payload.map, ...db.serverStatus.availableMaps].filter(Boolean))
+    );
+
+    const updatedStatus: ServerLiveStatus = {
+      ...db.serverStatus,
+      name: payload.name || db.serverStatus.name,
+      ip: payload.connectAddress || '45.146.81.11:26920',
+      a2sAddress: payload.a2sAddress || '45.146.81.11:27071',
+      region: payload.pingMs != null ? `BR/LATAM (${payload.pingMs}ms)` : 'BR/LATAM',
+      isOnline: Boolean(payload.online),
+      currentMap: payload.online && payload.map ? payload.map : db.serverStatus.currentMap,
+      availableMaps: allMaps,
+      onlinePlayers: payload.online ? payload.players : 0,
+      maxPlayers: payload.maxPlayers || db.serverStatus.maxPlayers,
+      pingMs: payload.pingMs,
+      serverVersion: payload.version,
+      isLiveA2S: true,
+      lastSyncedAt: new Date().toLocaleTimeString('pt-BR'),
+    };
+
+    db.serverStatus = updatedStatus;
+    writeDatabase(db);
+    return updatedStatus;
+  } catch {
+    return null;
+  }
 }
 
 export async function resetSimulationState(): Promise<{

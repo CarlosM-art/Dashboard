@@ -35,7 +35,7 @@ export const Footer: React.FC = () => {
             </p>
             <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded bg-[#141920] border border-[#232B35] font-mono text-xs text-[#06B6D4]">
               <Server className="w-3.5 h-3.5 text-[#4B6B43]" />
-              {serverStatus?.ip ?? 'jogar.modernconflictbrasil.com.br'}
+              {serverStatus?.ip ?? '45.146.81.11:26920'}
             </div>
           </div>
 

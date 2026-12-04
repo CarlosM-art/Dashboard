@@ -74,6 +74,7 @@ export interface PlayerProfile {
 export interface ServerLiveStatus {
   name: string;
   ip: string;
+  a2sAddress?: string;
   region: string;
   tickrate: number;
   isOnline: boolean;
@@ -83,6 +84,10 @@ export interface ServerLiveStatus {
   maxPlayers: number;
   seasonName: string;
   missionTimeRemaining: string;
+  pingMs?: number | null;
+  serverVersion?: string | null;
+  isLiveA2S?: boolean;
+  lastSyncedAt?: string;
 }
 
 export interface AuditLogEntry {

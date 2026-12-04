@@ -33,7 +33,7 @@ export const HomeTab: React.FC = () => {
     .slice(0, 5);
 
   const copyIpDirect = async () => {
-    const ip = serverStatus?.ip ?? 'jogar.modernconflictbrasil.com.br';
+    const ip = serverStatus?.ip ?? '45.146.81.11:26920';
     try {
       await navigator.clipboard.writeText(ip);
     } catch {
@@ -108,26 +108,28 @@ export const HomeTab: React.FC = () => {
                 ) : (
                   <>
                     <Copy className="w-4 h-4 text-slate-400" />
-                    <span>{serverStatus?.ip ?? 'jogar.modernconflictbrasil.com.br'}</span>
+                    <span>IP Direto: {serverStatus?.ip ?? '45.146.81.11:26920'}</span>
                   </>
                 )}
               </button>
             </div>
 
-            {/* Indicadores Rápidos */}
+            {/* Indicadores Rápidos Reais */}
             <div className="grid grid-cols-3 gap-3 pt-4 max-w-xl">
               <div className="bg-[#141920]/90 border border-[#232B35] rounded p-3">
                 <div className="font-mono font-bold text-xl sm:text-2xl text-[#06B6D4]">
-                  {serverStatus?.onlinePlayers ?? 68}/{serverStatus?.maxPlayers ?? 100}
+                  {serverStatus?.onlinePlayers ?? 0}/{serverStatus?.maxPlayers ?? 128}
                 </div>
                 <div className="font-mono text-[10px] uppercase text-slate-400 mt-0.5">
-                  Operadores em Campo
+                  Jogadores Reais (A2S)
                 </div>
               </div>
               <div className="bg-[#141920]/90 border border-[#232B35] rounded p-3">
-                <div className="font-mono font-bold text-xl sm:text-2xl text-[#F59E0B]">60 Hz</div>
+                <div className="font-mono font-bold text-xl sm:text-2xl text-[#F59E0B]">
+                  {serverStatus?.pingMs != null ? `${serverStatus.pingMs} ms` : 'Online'}
+                </div>
                 <div className="font-mono text-[10px] uppercase text-slate-400 mt-0.5">
-                  Servidor Dedicado BR
+                  Latência UDP Direta
                 </div>
               </div>
               <div className="bg-[#141920]/90 border border-[#232B35] rounded p-3">
@@ -142,35 +144,44 @@ export const HomeTab: React.FC = () => {
           {/* Card Tático Lateral: Briefing ao Vivo */}
           <div className="lg:col-span-5">
             <div className="hud-card hud-corners rounded-lg p-6 space-y-5 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-[#232B35] pb-3">
-                <div>
+              <div className="flex items-center justify-between border-b border-[#232B35] pb-3 gap-2">
+                <div className="min-w-0">
                   <div className="font-mono text-[10px] uppercase tracking-widest text-[#06B6D4]">
-                    TELEMETRIA DE CAMPANHA // AO VIVO
+                    TELEMETRIA A2S REAL // {serverStatus?.a2sAddress ?? '45.146.81.11:27071'}
                   </div>
-                  <h2 className="font-display font-bold text-xl text-white mt-0.5">
-                    BRIEFING DO TEATRO ATUAL
+                  <h2 className="font-display font-bold text-lg sm:text-xl text-white mt-0.5 truncate" title={serverStatus?.name}>
+                    {serverStatus?.name ?? 'MCB MODERN CONFLICT BRASIL #1'}
                   </h2>
                 </div>
-                <span className="px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-500/40 font-mono text-[11px] text-emerald-300">
-                  EM COMBATE
+                <span
+                  className={`px-2.5 py-1 rounded border font-mono text-[11px] shrink-0 ${
+                    serverStatus?.isOnline !== false
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-[#EF4444]/20 border-[#EF4444]/60 text-red-300'
+                  }`}
+                >
+                  {serverStatus?.isOnline !== false ? 'ONLINE' : 'OFFLINE'}
                 </span>
               </div>
 
               <div className="space-y-3 font-mono text-xs">
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
-                  <span className="text-slate-400">OPERAÇÃO EM ROTAÇÃO:</span>
+                  <span className="text-slate-400">MAPA / CENÁRIO REAL:</span>
                   <span className="text-[#F59E0B] font-semibold text-right">
                     {serverStatus?.currentMap}
                   </span>
                 </div>
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
-                  <span className="text-slate-400">CONTROLE DE SETORES:</span>
-                  <span className="text-emerald-400">AFU 4 — 3 AFRF (Disputado)</span>
+                  <span className="text-slate-400">JOGADORES CONECTADOS:</span>
+                  <span className="text-[#06B6D4] font-bold">
+                    {serverStatus?.onlinePlayers ?? 0} / {serverStatus?.maxPlayers ?? 128}
+                  </span>
                 </div>
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
-                  <span className="text-slate-400">TEMPO ESTIMADO DE MISSÃO:</span>
-                  <span className="text-[#06B6D4]">
-                    {serverStatus?.missionTimeRemaining ?? '01:42:18'}
+                  <span className="text-slate-400">VERSÃO ARMA REFORGER:</span>
+                  <span className="text-emerald-400">
+                    {serverStatus?.serverVersion ? `v${serverStatus.serverVersion}` : 'Sincronizado'}
+                    {serverStatus?.lastSyncedAt ? ` • ${serverStatus.lastSyncedAt}` : ''}
                   </span>
                 </div>
               </div>

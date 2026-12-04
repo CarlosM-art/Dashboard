@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import {
   banOperatorByAdmin,
   fetchInitialPortalState,
+  fetchLiveServerA2S,
   loginAsDemoAccount,
   loginWithCredentials,
   logoutCurrentSession,
@@ -29,6 +30,8 @@ export interface TacticalToast {
 
 interface ServerContextValue {
   isLoading: boolean;
+  isSyncingA2S: boolean;
+  refreshServerA2S: () => Promise<void>;
   serverStatus: ServerLiveStatus | null;
   players: PlayerProfile[];
   currentUser: PlayerProfile | null;
@@ -65,6 +68,7 @@ const ServerContext = createContext<ServerContextValue | undefined>(undefined);
 
 export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
+  const [isSyncingA2S, setIsSyncingA2S] = useState(false);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
@@ -88,18 +92,44 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [dismissToast]
   );
 
+  const refreshServerA2S = useCallback(async (force = true) => {
+    setIsSyncingA2S(true);
+    try {
+      const live = await fetchLiveServerA2S(force);
+      if (live) {
+        setServerStatus(live);
+      }
+    } finally {
+      setIsSyncingA2S(false);
+    }
+  }, []);
+
   useEffect(() => {
     let mounted = true;
-    fetchInitialPortalState().then(({ db, currentUser: savedUser }) => {
+    fetchInitialPortalState().then(async ({ db, currentUser: savedUser }) => {
       if (!mounted) return;
       setServerStatus(db.serverStatus);
       setPlayers(db.players);
       setAuditLogs(db.auditLogs);
       setCurrentUser(savedUser);
       setIsLoading(false);
+
+      const live = await fetchLiveServerA2S(false);
+      if (mounted && live) {
+        setServerStatus(live);
+      }
     });
+
+    const intervalId = window.setInterval(async () => {
+      const live = await fetchLiveServerA2S(false);
+      if (mounted && live) {
+        setServerStatus(live);
+      }
+    }, 15000);
+
     return () => {
       mounted = false;
+      window.clearInterval(intervalId);
     };
   }, []);
 
@@ -310,6 +340,8 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     <ServerContext.Provider
       value={{
         isLoading,
+        isSyncingA2S,
+        refreshServerA2S: () => refreshServerA2S(true),
         serverStatus,
         players,
         currentUser,
