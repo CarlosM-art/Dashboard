@@ -57,19 +57,21 @@ export const HomeTab: React.FC = () => {
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#141920] border border-[#4B6B43]/80 font-mono text-xs text-emerald-300">
               <Radio className="w-3.5 h-3.5 text-[#F59E0B]" />
-              <span>{serverStatus?.seasonName ?? 'Temporada 04: Fronteira de Aço'} • ATIVA</span>
+              <span>
+                {serverStatus?.seasonName ?? 'Temporada 04: Frente Leste — Ucrânia vs Rússia'} • ATIVA
+              </span>
             </div>
 
             <h1 className="font-display font-bold text-4xl sm:text-6xl leading-[1.05] tracking-wide text-white">
-              COMBATE TÁTICO MODERNO EM ESCALA{' '}
-              <span className="text-[#F59E0B]">BRASILEIRA</span>
+              GUERRA MODERNA <span className="text-[#F59E0B]">UCRÂNIA VS RÚSSIA</span> NA COMUNIDADE
+              BRASILEIRA
             </h1>
 
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
               Bem-vindo ao portal oficial do <strong className="text-white">MCB — Modern Conflict Brasil</strong>.
-              Integre esquadrões coordenados de até 100 operadores, opere blindados Guarani e
-              helicópteros Jaguar, construa FOBs estratégicas e evolua sua patente militar em uma
-              campanha persistente.
+              Integre esquadrões coordenados de até 100 operadores no front do Leste Europeu, opere
+              blindados Bradley, Leopard 2A6 e T-90M, construa FOBs nas trincheiras do Donbas e
+              evolua sua patente militar.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -163,7 +165,7 @@ export const HomeTab: React.FC = () => {
                 </div>
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
                   <span className="text-slate-400">CONTROLE DE SETORES:</span>
-                  <span className="text-emerald-400">FTB 4 — 3 DIF (Disputado)</span>
+                  <span className="text-emerald-400">AFU 4 — 3 AFRF (Disputado)</span>
                 </div>
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
                   <span className="text-slate-400">TEMPO ESTIMADO DE MISSÃO:</span>
@@ -228,11 +230,11 @@ export const HomeTab: React.FC = () => {
                 <Crosshair className="w-5 h-5" />
               </div>
               <h3 className="font-display font-bold text-xl text-white">
-                Arsenal Brasileiro &amp; NATO
+                Arsenal OTAN vs Pacto Leste
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Opere fuzis IMBEL IA2, ParaFAL modernizado, HK416A5 e armamento pesado com balística
-                calibrada e acessórios ópticos modulares.
+                Opere fuzis M4A1 Block II, CZ Bren 2, AK-12 Ratnik e metralhadoras PKP Pecheneg com
+                balística realista e óticas termais/holográficas.
               </p>
             </div>
             <button
@@ -253,8 +255,8 @@ export const HomeTab: React.FC = () => {
                 Guerra Mecanizada &amp; Aérea
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Blindados anfíbios Guarani 6x6, tanques Leopard 1A5BR, viaturas Marruá e inserções
-                aeromóveis com helicópteros HM-4 Jaguar.
+                Duelos de blindados M2A2 Bradley e Leopard 2A6 contra T-90M Proryv, viaturas Humvee
+                / Tigr-M e assaltos aéreos com Mi-8 e Mi-24 Hind.
               </p>
             </div>
             <button

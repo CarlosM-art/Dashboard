@@ -48,7 +48,10 @@ export interface PlayerProfile {
   password: string;
   role: UserRole;
   callsign: string;
-  faction: 'FTB — Força Tarefa Brasil' | 'CAS — Coalizão Atlântico Sul' | 'DIF — Diretório Fronteiriço';
+  faction:
+    | 'AFU — Forças Armadas da Ucrânia'
+    | 'LEG — Legião Internacional'
+    | 'AFRF — Forças Armadas da Rússia';
   avatarCode: string;
   level: number;
   rank: string;

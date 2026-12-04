@@ -79,8 +79,8 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
   },
   {
     id: 'especialista-logistica',
-    name: 'Sentinela da Fronteira',
-    description: 'Dedicação contínua em patrulhas, defesa de FOBs e comboios de suprimento.',
+    name: 'Sentinela do Donbas',
+    description: 'Dedicação contínua em defesa de trincheiras, FOBs e comboios logísticos no front leste.',
     requirementText: 'Jogue por 50 horas em missões ativas',
     rarity: 'Rara',
     iconKey: 'shield',
@@ -90,7 +90,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
   {
     id: 'sargento-pelotao',
     name: 'Graduado de Pelotão',
-    description: 'Liderança tática reconhecida pelo Alto Comando da Força Tarefa Brasil.',
+    description: 'Liderança tática reconhecida em operações combinadas no Leste Europeu.',
     requirementText: 'Alcance o Nível 10 (Graduados)',
     rarity: 'Épica',
     iconKey: 'award',
@@ -128,9 +128,9 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     progressText: (p) => `Nível ${Math.min(p.level, 15)} / 15`,
   },
   {
-    id: 'lenda-atlantico',
-    name: 'Lenda do Atlântico Sul',
-    description: 'Honraria máxima do MCB reservada a comandantes invictos em campanhas estratégicas.',
+    id: 'lenda-leste',
+    name: 'Lenda do Front Leste',
+    description: 'Honraria máxima do MCB reservada a comandantes invictos nas campanhas da Ucrânia vs Rússia.',
     requirementText: 'Vença 60 partidas táticas oficiais',
     rarity: 'Lendária',
     iconKey: 'crown',

@@ -36,7 +36,7 @@ function WeaponMetricBar({
 export const WeaponsTab: React.FC = () => {
   const [selectedCategory, setSelectedCategory] =
     useState<'Todas' | WeaponSpec['category']>('Todas');
-  const [compareIds, setCompareIds] = useState<string[]>(['wpn-ia2', 'wpn-hk416']);
+  const [compareIds, setCompareIds] = useState<string[]>(['wpn-m4a1', 'wpn-ak12']);
 
   const filtered = WEAPONS_DATA.filter((w) =>
     selectedCategory === 'Todas' ? true : w.category === selectedCategory

@@ -16,11 +16,12 @@ export const LoreTab: React.FC = () => {
           <ScrollText className="w-4 h-4" /> ARQUIVO CONFIDENCIAL // DOSSIÊ GEOPOLÍTICO
         </div>
         <h1 className="font-display font-bold text-3xl sm:text-4xl text-white mt-1">
-          UNIVERSO NARRATIVO — MODERN CONFLICT BRASIL
+          TEATRO DE OPERAÇÕES — UCRÂNIA VS RÚSSIA
         </h1>
         <p className="text-sm sm:text-base text-slate-300 mt-2 max-w-3xl leading-relaxed">
-          Navegue pelos eventos cronológicos que transformaram disputas por minerais críticos e
-          rotas marítimas na maior campanha militar moderna do continente sul-americano.
+          Navegue pelas fases reais e táticas do conflito moderno no Leste Europeu — de assaltos
+          aeromóveis em Hostomel às batalhas de trincheiras e blindados em Bakhmut, Donbas e
+          Zaporizhzhia.
         </p>
       </div>
 
@@ -108,42 +109,42 @@ export const LoreTab: React.FC = () => {
           BLOCOS MILITARES EM CONFRONTO
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="hud-card rounded-lg p-5 border-t-4 border-t-[#4B6B43] space-y-2.5">
-            <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs">
-              <Flag className="w-4 h-4" /> DEFESA SOBERANA
+          <div className="hud-card rounded-lg p-5 border-t-4 border-t-[#F59E0B] space-y-2.5">
+            <div className="flex items-center gap-2 text-[#F59E0B] font-mono text-xs">
+              <Flag className="w-4 h-4" /> FITA AZUL / AMARELA
             </div>
             <h3 className="font-display font-bold text-xl text-white">
-              FTB — Força Tarefa Brasil
+              AFU — Forças Armadas da Ucrânia
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Comando conjunto das forças regulares brasileiras. Especializada em guerra de selva,
-              assalto aeromóvel e colunas mecanizadas Guarani 6x6.
+              Brigadas mecanizadas e de assalto equipadas com blindados Leopard 2A6, IFVs M2A2
+              Bradley, defesa em profundidade e armamento padrão OTAN.
             </p>
           </div>
 
           <div className="hud-card rounded-lg p-5 border-t-4 border-t-[#06B6D4] space-y-2.5">
             <div className="flex items-center gap-2 text-[#06B6D4] font-mono text-xs">
-              <Globe className="w-4 h-4" /> APOIO EXPEDICIONÁRIO
+              <Globe className="w-4 h-4" /> VOLUNTÁRIOS ALIADOS
             </div>
             <h3 className="font-display font-bold text-xl text-white">
-              CAS — Coalizão Atlântico Sul
+              LEG — Legião Internacional
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Destacamentos navais e forças de operações especiais aliadas encarregadas da proteção
-              costeira, inteligência de sinais e incursões cirúrgicas.
+              Unidades multinacionais de combate (incluindo pelotões lusófonos/brasileiros) atuando
+              em operações especiais, reconhecimento e guerra urbana junto à AFU.
             </p>
           </div>
 
           <div className="hud-card rounded-lg p-5 border-t-4 border-t-[#EF4444] space-y-2.5">
             <div className="flex items-center gap-2 text-red-400 font-mono text-xs">
-              <Compass className="w-4 h-4" /> FORÇA OPOSITORA
+              <Compass className="w-4 h-4" /> FITA VERMELHA / BRANCA
             </div>
             <h3 className="font-display font-bold text-xl text-white">
-              DIF — Diretório Fronteiriço
+              AFRF — Forças Armadas da Rússia
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Coalizão paramilitar fortemente armada apoiada pela Vanguard PMC. Utiliza táticas
-              assimétricas, blindados pesados e bloqueio de linhas de rádio.
+              Divisões blindadas e tropas aerotransportadas VDV equipadas com tanques T-90M Proryv,
+              sistema Ratnik (AK-12 / PKP) e helicópteros de ataque Mi-24P Hind.
             </p>
           </div>
         </div>

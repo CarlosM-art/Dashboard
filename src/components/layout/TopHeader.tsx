@@ -102,7 +102,7 @@ export const TopHeader: React.FC = () => {
                 Mapa:
               </span>
               <span className="font-medium text-slate-100 truncate max-w-[200px] sm:max-w-none">
-                {serverStatus?.currentMap ?? 'Operação Fronteira Amazônica'}
+                {serverStatus?.currentMap ?? 'Operação Frente de Donbas'}
               </span>
             </div>
 
