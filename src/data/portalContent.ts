@@ -411,7 +411,7 @@ export const WEAPONS_DATA: WeaponSpec[] = [
     effectiveRangeM: 450,
     magazine: 'STANAG / PMAG 30 projéteis',
     description:
-      'Carabina tática versátil equipada com guarda-mão RIS II, amplamente adotada pelas forças especiais ucranianas e voluntários da Legião Internacional.',
+      'Carabina tática versátil equipada com guarda-mão RIS II, amplamente adotada pelos esquadrões de assalto e forças especiais da facção UK.',
     stats: { damage: 68, fireRate: 78, range: 74, recoilControl: 85 },
   },
   {
