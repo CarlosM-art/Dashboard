@@ -1,0 +1,718 @@
+import { SERVER_MAPS } from '../data/portalContent';
+import {
+  BADGE_CATALOG,
+  evaluateUnlockedBadges,
+  getRankForLevel,
+  getXpRequiredForLevel,
+} from '../data/progressionData';
+import {
+  AuditLogEntry,
+  PlayerProfile,
+  ServerLiveStatus,
+  SimulatedMatchSummary,
+  UserRole,
+} from '../types/mcb';
+
+const STORAGE_DB_KEY = 'mcb_portal_db_v1';
+const STORAGE_SESSION_KEY = 'mcb_session_user_id_v1';
+
+export interface PersistedPortalDatabase {
+  serverStatus: ServerLiveStatus;
+  players: PlayerProfile[];
+  auditLogs: AuditLogEntry[];
+}
+
+const delay = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function formatCurrentTimestamp(): string {
+  const now = new Date();
+  return now.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function createInitialDatabase(): PersistedPortalDatabase {
+  const initialPlayers: PlayerProfile[] = [
+    {
+      id: 'plr-demo-player',
+      nickname: 'Sgt_Viana',
+      password: 'mcb123',
+      role: 'player',
+      callsign: ' LOBO-14',
+      faction: 'FTB — Força Tarefa Brasil',
+      avatarCode: 'OP-14',
+      level: 14,
+      rank: 'Primeiro-Sargento',
+      currentXp: 3450,
+      nextLevelXp: 5000,
+      totalXp: 38450,
+      kills: 492,
+      deaths: 218,
+      hoursPlayed: 98.5,
+      matchesWon: 39,
+      matchesPlayed: 56,
+      favoriteWeapon: 'IMBEL IA2 5.56mm Tático',
+      favoriteWeaponKills: 284,
+      unlockedBadgeIds: [
+        'batismo-fogo',
+        'operador-assalto',
+        'especialista-logistica',
+        'sargento-pelotao',
+      ],
+      status: 'online',
+      accountCreatedAt: '14/03/2026',
+    },
+    {
+      id: 'plr-demo-admin',
+      nickname: 'Cmd_CarlosM',
+      password: 'admin123',
+      role: 'admin',
+      callsign: 'ALFA-01',
+      faction: 'FTB — Força Tarefa Brasil',
+      avatarCode: 'CMD-01',
+      level: 40,
+      rank: 'Coronel de Comando',
+      currentXp: 6420,
+      nextLevelXp: 8500,
+      totalXp: 194420,
+      kills: 1480,
+      deaths: 412,
+      hoursPlayed: 342.0,
+      matchesWon: 128,
+      matchesPlayed: 164,
+      favoriteWeapon: 'HK416A5 SOPMOD',
+      favoriteWeaponKills: 790,
+      unlockedBadgeIds: BADGE_CATALOG.map((b) => b.id),
+      status: 'online',
+      accountCreatedAt: '02/01/2026',
+    },
+    {
+      id: 'plr-3',
+      nickname: 'Ten_Almeida',
+      password: 'mcb123',
+      role: 'player',
+      callsign: 'FALCAO-02',
+      faction: 'FTB — Força Tarefa Brasil',
+      avatarCode: 'OP-22',
+      level: 22,
+      rank: 'Segundo-Tenente',
+      currentXp: 4100,
+      nextLevelXp: 6500,
+      totalXp: 84100,
+      kills: 815,
+      deaths: 340,
+      hoursPlayed: 156.2,
+      matchesWon: 67,
+      matchesPlayed: 98,
+      favoriteWeapon: 'Knight’s M110 SASS DMR',
+      favoriteWeaponKills: 410,
+      unlockedBadgeIds: BADGE_CATALOG.map((b) => b.id),
+      status: 'online',
+      accountCreatedAt: '19/02/2026',
+    },
+    {
+      id: 'plr-4',
+      nickname: 'Cb_Moraes_BR',
+      password: 'mcb123',
+      role: 'player',
+      callsign: 'URUTU-07',
+      faction: 'CAS — Coalizão Atlântico Sul',
+      avatarCode: 'OP-07',
+      level: 7,
+      rank: 'Cabo Combatente',
+      currentXp: 2150,
+      nextLevelXp: 3500,
+      totalXp: 14150,
+      kills: 164,
+      deaths: 129,
+      hoursPlayed: 38.4,
+      matchesWon: 14,
+      matchesPlayed: 29,
+      favoriteWeapon: 'FN Minimi Mk3 Tática',
+      favoriteWeaponKills: 95,
+      unlockedBadgeIds: ['batismo-fogo'],
+      status: 'online',
+      accountCreatedAt: '10/06/2026',
+    },
+    {
+      id: 'plr-5',
+      nickname: 'Ghost_Sniper762',
+      password: 'mcb123',
+      role: 'player',
+      callsign: 'SOMBRA-09',
+      faction: 'DIF — Diretório Fronteiriço',
+      avatarCode: 'OP-19',
+      level: 19,
+      rank: 'Aspirante-a-Oficial',
+      currentXp: 5120,
+      nextLevelXp: 6500,
+      totalXp: 68120,
+      kills: 734,
+      deaths: 245,
+      hoursPlayed: 124.8,
+      matchesWon: 51,
+      matchesPlayed: 85,
+      favoriteWeapon: 'Barrett M82A1 Anti-Material',
+      favoriteWeaponKills: 388,
+      unlockedBadgeIds: [
+        'batismo-fogo',
+        'operador-assalto',
+        'especialista-logistica',
+        'sargento-pelotao',
+        'fantasma-front',
+        'veterano-guerra',
+        'subtenente-elite',
+      ],
+      status: 'online',
+      accountCreatedAt: '28/03/2026',
+    },
+    {
+      id: 'plr-6',
+      nickname: 'Sd_Pacheco',
+      password: 'mcb123',
+      role: 'player',
+      callsign: 'BRAVO-11',
+      faction: 'FTB — Força Tarefa Brasil',
+      avatarCode: 'OP-03',
+      level: 4,
+      rank: 'Soldado Efetivo',
+      currentXp: 1250,
+      nextLevelXp: 2000,
+      totalXp: 6250,
+      kills: 58,
+      deaths: 71,
+      hoursPlayed: 16.5,
+      matchesWon: 6,
+      matchesPlayed: 14,
+      favoriteWeapon: 'IMBEL IA2 5.56mm Tático',
+      favoriteWeaponKills: 41,
+      unlockedBadgeIds: ['batismo-fogo'],
+      status: 'offline',
+      accountCreatedAt: '12/09/2026',
+    },
+    {
+      id: 'plr-7',
+      nickname: 'Sub_Kowalski',
+      password: 'mcb123',
+      role: 'player',
+      callsign: ' JAGUAR-05',
+      faction: 'CAS — Coalizão Atlântico Sul',
+      avatarCode: 'OP-16',
+      level: 16,
+      rank: 'Subtenente',
+      currentXp: 1980,
+      nextLevelXp: 6500,
+      totalXp: 49980,
+      kills: 528,
+      deaths: 290,
+      hoursPlayed: 112.0,
+      matchesWon: 44,
+      matchesPlayed: 74,
+      favoriteWeapon: 'IMBEL M964A1 ParaFAL Mod.',
+      favoriteWeaponKills: 266,
+      unlockedBadgeIds: [
+        'batismo-fogo',
+        'operador-assalto',
+        'especialista-logistica',
+        'sargento-pelotao',
+        'fantasma-front',
+        'veterano-guerra',
+        'subtenente-elite',
+      ],
+      status: 'offline',
+      accountCreatedAt: '05/04/2026',
+    },
+    {
+      id: 'plr-8',
+      nickname: 'Mercenario_Sul',
+      password: 'mcb123',
+      role: 'player',
+      callsign: 'CORVO-04',
+      faction: 'DIF — Diretório Fronteiriço',
+      avatarCode: 'OP-12',
+      level: 12,
+      rank: 'Segundo-Sargento',
+      currentXp: 2900,
+      nextLevelXp: 5000,
+      totalXp: 31900,
+      kills: 389,
+      deaths: 310,
+      hoursPlayed: 79.3,
+      matchesWon: 29,
+      matchesPlayed: 63,
+      favoriteWeapon: 'Kalashnikov AK-103 Fronteira',
+      favoriteWeaponKills: 245,
+      unlockedBadgeIds: [
+        'batismo-fogo',
+        'operador-assalto',
+        'especialista-logistica',
+        'sargento-pelotao',
+      ],
+      status: 'online',
+      accountCreatedAt: '21/05/2026',
+    },
+    {
+      id: 'plr-9',
+      nickname: 'xX_AimLock_Xx',
+      password: 'mcb123',
+      role: 'player',
+      callsign: 'NULL-99',
+      faction: 'DIF — Diretório Fronteiriço',
+      avatarCode: 'BN-01',
+      level: 3,
+      rank: 'Soldado Efetivo',
+      currentXp: 400,
+      nextLevelXp: 2000,
+      totalXp: 3400,
+      kills: 142,
+      deaths: 4,
+      hoursPlayed: 2.4,
+      matchesWon: 2,
+      matchesPlayed: 3,
+      favoriteWeapon: 'Kalashnikov AK-103 Fronteira',
+      favoriteWeaponKills: 139,
+      unlockedBadgeIds: [],
+      status: 'banned',
+      accountCreatedAt: '01/12/2026',
+      banDetails: {
+        reason: 'Uso de Cheats/Hack',
+        duration: 'Permanente',
+        bannedBy: 'Cap_Ribeiro',
+        bannedAt: '02/12/2026, 22:14',
+        notes: 'Telemetria detectou disparos anômalos através de terreno sólido.',
+      },
+    },
+    {
+      id: 'plr-10',
+      nickname: 'RamboSemRadio',
+      password: 'mcb123',
+      role: 'player',
+      callsign: 'SOLO-00',
+      faction: 'FTB — Força Tarefa Brasil',
+      avatarCode: 'BN-02',
+      level: 6,
+      rank: 'Cabo Combatente',
+      currentXp: 890,
+      nextLevelXp: 3500,
+      totalXp: 9890,
+      kills: 82,
+      deaths: 115,
+      hoursPlayed: 21.0,
+      matchesWon: 7,
+      matchesPlayed: 20,
+      favoriteWeapon: 'FN MAG M971 7.62mm',
+      favoriteWeaponKills: 44,
+      unlockedBadgeIds: ['batismo-fogo'],
+      status: 'banned',
+      accountCreatedAt: '18/10/2026',
+      banDetails: {
+        reason: 'Anti-RP / Fogo Amigo Intencional',
+        duration: '7 dias',
+        bannedBy: 'Cmd_CarlosM',
+        bannedAt: '03/12/2026, 20:41',
+        notes: 'Destruição proposital de helicóptero aliado HM-4 Jaguar na Main Base.',
+      },
+    },
+  ];
+
+  const initialStatus: ServerLiveStatus = {
+    name: 'MCB #01 — MODERN CONFLICT BRASIL [OFICIAL | PT-BR]',
+    ip: 'jogar.modernconflictbrasil.com.br',
+    region: 'BR-SAO (14ms)',
+    tickrate: 60,
+    isOnline: true,
+    currentMap: SERVER_MAPS[0],
+    availableMaps: SERVER_MAPS,
+    onlinePlayers: 68,
+    maxPlayers: 100,
+    seasonName: 'Temporada 04: Fronteira de Aço',
+    missionTimeRemaining: '01:42:18',
+  };
+
+  const initialLogs: AuditLogEntry[] = [
+    {
+      id: 'log-init-3',
+      timestamp: '04/12/2026, 13:50',
+      adminNick: 'Cmd_CarlosM',
+      actionType: 'MAP_CHANGE',
+      reason: 'Rotação tática programada para Operação Fronteira Amazônica',
+    },
+    {
+      id: 'log-init-2',
+      timestamp: '03/12/2026, 20:41',
+      adminNick: 'Cmd_CarlosM',
+      actionType: 'BAN',
+      targetNick: 'RamboSemRadio',
+      reason: 'Anti-RP / Fogo Amigo Intencional',
+      duration: '7 dias',
+    },
+    {
+      id: 'log-init-1',
+      timestamp: '02/12/2026, 22:14',
+      adminNick: 'Cap_Ribeiro',
+      actionType: 'BAN',
+      targetNick: 'xX_AimLock_Xx',
+      reason: 'Uso de Cheats/Hack',
+      duration: 'Permanente',
+    },
+  ];
+
+  return {
+    serverStatus: initialStatus,
+    players: initialPlayers,
+    auditLogs: initialLogs,
+  };
+}
+
+function readDatabase(): PersistedPortalDatabase {
+  try {
+    const raw = localStorage.getItem(STORAGE_DB_KEY);
+    if (!raw) {
+      const seeded = createInitialDatabase();
+      localStorage.setItem(STORAGE_DB_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    return JSON.parse(raw) as PersistedPortalDatabase;
+  } catch {
+    const fallback = createInitialDatabase();
+    localStorage.setItem(STORAGE_DB_KEY, JSON.stringify(fallback));
+    return fallback;
+  }
+}
+
+function writeDatabase(db: PersistedPortalDatabase): void {
+  localStorage.setItem(STORAGE_DB_KEY, JSON.stringify(db));
+}
+
+// ============================================================================
+// CAMADA PÚBLICA ASSÍNCRONA (PRONTA PARA SUBSTITUIÇÃO FUTURA POR API REAL)
+// ============================================================================
+
+export async function fetchInitialPortalState(): Promise<{
+  db: PersistedPortalDatabase;
+  currentUser: PlayerProfile | null;
+}> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (GET /api/v1/status & /api/v1/auth/me)
+  await delay(120);
+  const db = readDatabase();
+  const sessionUserId = localStorage.getItem(STORAGE_SESSION_KEY);
+  const currentUser = sessionUserId
+    ? db.players.find((p) => p.id === sessionUserId && p.status !== 'banned') ?? null
+    : null;
+  return { db, currentUser };
+}
+
+export async function loginWithCredentials(
+  nickname: string,
+  password: string
+): Promise<PlayerProfile> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (POST /api/v1/auth/login)
+  await delay(220);
+  const db = readDatabase();
+  const normalized = nickname.trim().toLowerCase();
+  const found = db.players.find((p) => p.nickname.toLowerCase() === normalized);
+
+  if (!found || found.password !== password) {
+    throw new Error('Credenciais inválidas. Verifique seu Nickname e Senha ou use os atalhos de demonstração.');
+  }
+
+  if (found.status === 'banned') {
+    const reason = found.banDetails?.reason ?? 'Violação de Regras';
+    const duration = found.banDetails?.duration ?? 'Indeterminado';
+    throw new Error(`Acesso negado: operador banido (${reason} — Duração: ${duration}).`);
+  }
+
+  if (found.status === 'offline') {
+    found.status = 'online';
+    db.serverStatus.onlinePlayers = Math.min(
+      db.serverStatus.maxPlayers,
+      db.serverStatus.onlinePlayers + 1
+    );
+    writeDatabase(db);
+  }
+
+  localStorage.setItem(STORAGE_SESSION_KEY, found.id);
+  return found;
+}
+
+export async function loginAsDemoAccount(role: UserRole): Promise<{
+  user: PlayerProfile;
+  db: PersistedPortalDatabase;
+}> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (Remover atalho demo em produção)
+  await delay(160);
+  const db = readDatabase();
+  const targetId = role === 'admin' ? 'plr-demo-admin' : 'plr-demo-player';
+  const user = db.players.find((p) => p.id === targetId);
+
+  if (!user) {
+    throw new Error('Perfil de demonstração não encontrado.');
+  }
+
+  if (user.status === 'banned') {
+    user.status = 'online';
+    user.banDetails = undefined;
+  } else if (user.status === 'offline') {
+    user.status = 'online';
+    db.serverStatus.onlinePlayers = Math.min(
+      db.serverStatus.maxPlayers,
+      db.serverStatus.onlinePlayers + 1
+    );
+  }
+
+  writeDatabase(db);
+  localStorage.setItem(STORAGE_SESSION_KEY, user.id);
+  return { user, db };
+}
+
+export async function registerOperatorAccount(
+  nickname: string,
+  password: string,
+  faction: PlayerProfile['faction']
+): Promise<{
+  user: PlayerProfile;
+  db: PersistedPortalDatabase;
+}> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (POST /api/v1/auth/register)
+  await delay(250);
+  const cleanNick = nickname.trim();
+  if (cleanNick.length < 3 || cleanNick.length > 22) {
+    throw new Error('O Nickname tático deve conter entre 3 e 22 caracteres.');
+  }
+  if (!/^[a-zA-Z0-9_-]+$/.test(cleanNick)) {
+    throw new Error('Use apenas letras, números, hífen (-) ou sublinhado (_) no Nickname.');
+  }
+  if (password.length < 4) {
+    throw new Error('A senha precisa ter pelo menos 4 caracteres.');
+  }
+
+  const db = readDatabase();
+  const exists = db.players.some((p) => p.nickname.toLowerCase() === cleanNick.toLowerCase());
+  if (exists) {
+    throw new Error('Este Nickname já está registrado no banco da Força Tarefa.');
+  }
+
+  const newPlayer: PlayerProfile = {
+    id: `plr-${Date.now()}`,
+    nickname: cleanNick,
+    password,
+    role: 'player',
+    callsign: `RECRUTA-${Math.floor(10 + Math.random() * 89)}`,
+    faction,
+    avatarCode: `RC-${Math.floor(10 + Math.random() * 89)}`,
+    level: 1,
+    rank: getRankForLevel(1).title,
+    currentXp: 250,
+    nextLevelXp: getXpRequiredForLevel(1),
+    totalXp: 250,
+    kills: 0,
+    deaths: 0,
+    hoursPlayed: 0.5,
+    matchesWon: 0,
+    matchesPlayed: 1,
+    favoriteWeapon: 'IMBEL IA2 5.56mm Tático',
+    favoriteWeaponKills: 0,
+    unlockedBadgeIds: [],
+    status: 'online',
+    accountCreatedAt: new Date().toLocaleDateString('pt-BR'),
+  };
+
+  db.players.unshift(newPlayer);
+  db.serverStatus.onlinePlayers = Math.min(
+    db.serverStatus.maxPlayers,
+    db.serverStatus.onlinePlayers + 1
+  );
+  writeDatabase(db);
+  localStorage.setItem(STORAGE_SESSION_KEY, newPlayer.id);
+
+  return { user: newPlayer, db };
+}
+
+export async function logoutCurrentSession(): Promise<void> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (POST /api/v1/auth/logout)
+  await delay(100);
+  localStorage.removeItem(STORAGE_SESSION_KEY);
+}
+
+export async function simulateCombatMatch(
+  playerId: string,
+  xpBonus = 500
+): Promise<{
+  updatedUser: PlayerProfile;
+  db: PersistedPortalDatabase;
+  summary: SimulatedMatchSummary;
+}> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (Webhook pós-partida Enfusion Server)
+  await delay(180);
+  const db = readDatabase();
+  const player = db.players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new Error('Operador não encontrado para registrar telemetria de combate.');
+  }
+
+  const previousLevel = player.level;
+  const previousBadges = new Set(player.unlockedBadgeIds);
+
+  const killsAdded = 6;
+  const deathsAdded = 2;
+  const hoursAdded = 1.0;
+  const won = true;
+
+  player.kills += killsAdded;
+  player.deaths += deathsAdded;
+  player.hoursPlayed = Number((player.hoursPlayed + hoursAdded).toFixed(1));
+  player.matchesPlayed += 1;
+  if (won) player.matchesWon += 1;
+  player.favoriteWeaponKills += 4;
+
+  player.totalXp += xpBonus;
+  player.currentXp += xpBonus;
+
+  while (player.currentXp >= player.nextLevelXp) {
+    player.currentXp -= player.nextLevelXp;
+    player.level += 1;
+    player.nextLevelXp = getXpRequiredForLevel(player.level);
+  }
+
+  player.rank = getRankForLevel(player.level).title;
+  player.unlockedBadgeIds = evaluateUnlockedBadges(player);
+
+  const newlyUnlockedBadgeIds = player.unlockedBadgeIds.filter((id) => !previousBadges.has(id));
+  const newlyUnlockedBadges = BADGE_CATALOG.filter((b) => newlyUnlockedBadgeIds.includes(b.id)).map(
+    (b) => b.name
+  );
+
+  writeDatabase(db);
+
+  return {
+    updatedUser: { ...player },
+    db,
+    summary: {
+      xpGained: xpBonus,
+      killsAdded,
+      deathsAdded,
+      hoursAdded,
+      won,
+      leveledUp: player.level > previousLevel,
+      previousLevel,
+      newLevel: player.level,
+      newRank: player.rank,
+      newlyUnlockedBadges,
+    },
+  };
+}
+
+export async function banOperatorByAdmin(params: {
+  adminNick: string;
+  targetPlayerId: string;
+  reason: string;
+  duration: string;
+  notes?: string;
+}): Promise<PersistedPortalDatabase> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (Executar comando RCON #ban + gravar no banco)
+  await delay(200);
+  const db = readDatabase();
+  const target = db.players.find((p) => p.id === params.targetPlayerId);
+  if (!target) {
+    throw new Error('Operador alvo não localizado.');
+  }
+  if (target.role === 'admin') {
+    throw new Error('Operação bloqueada: não é permitido banir uma patente Administrativa pelo painel rápido.');
+  }
+
+  const wasOnline = target.status === 'online';
+  target.status = 'banned';
+  target.banDetails = {
+    reason: params.reason,
+    duration: params.duration,
+    bannedBy: params.adminNick,
+    bannedAt: formatCurrentTimestamp(),
+    notes: params.notes?.trim() || undefined,
+  };
+
+  if (wasOnline && db.serverStatus.onlinePlayers > 0) {
+    db.serverStatus.onlinePlayers -= 1;
+  }
+
+  db.auditLogs.unshift({
+    id: `log-${Date.now()}`,
+    timestamp: formatCurrentTimestamp(),
+    adminNick: params.adminNick,
+    actionType: 'BAN',
+    targetNick: target.nickname,
+    reason: params.reason,
+    duration: params.duration,
+  });
+
+  writeDatabase(db);
+  return db;
+}
+
+export async function unbanOperatorByAdmin(params: {
+  adminNick: string;
+  targetPlayerId: string;
+}): Promise<PersistedPortalDatabase> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (Executar comando RCON #unban)
+  await delay(180);
+  const db = readDatabase();
+  const target = db.players.find((p) => p.id === params.targetPlayerId);
+  if (!target) {
+    throw new Error('Operador alvo não localizado.');
+  }
+
+  target.status = 'offline';
+  target.banDetails = undefined;
+
+  db.auditLogs.unshift({
+    id: `log-${Date.now()}`,
+    timestamp: formatCurrentTimestamp(),
+    adminNick: params.adminNick,
+    actionType: 'UNBAN',
+    targetNick: target.nickname,
+    reason: 'Revogação manual de banimento pelo Comando Administrativo',
+  });
+
+  writeDatabase(db);
+  return db;
+}
+
+export async function updateActiveServerMap(params: {
+  adminNick: string;
+  newMap: string;
+}): Promise<PersistedPortalDatabase> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (Enviar missão/cenário via RCON #mission)
+  await delay(160);
+  const db = readDatabase();
+  db.serverStatus.currentMap = params.newMap;
+  db.serverStatus.missionTimeRemaining = '02:30:00';
+
+  db.auditLogs.unshift({
+    id: `log-${Date.now()}`,
+    timestamp: formatCurrentTimestamp(),
+    adminNick: params.adminNick,
+    actionType: 'MAP_CHANGE',
+    reason: `Mapa ativo alterado em tempo real para "${params.newMap}"`,
+  });
+
+  writeDatabase(db);
+  return db;
+}
+
+export async function resetSimulationState(): Promise<{
+  db: PersistedPortalDatabase;
+  currentUser: PlayerProfile | null;
+}> {
+  // TODO: Conectar com API do Servidor / RCON / Discord OAuth (Apenas utilitário local de demonstração)
+  await delay(150);
+  localStorage.removeItem(STORAGE_DB_KEY);
+  const freshDb = readDatabase();
+  const sessionUserId = localStorage.getItem(STORAGE_SESSION_KEY);
+  const currentUser = sessionUserId
+    ? freshDb.players.find((p) => p.id === sessionUserId) ?? null
+    : null;
+  return { db: freshDb, currentUser };
+}

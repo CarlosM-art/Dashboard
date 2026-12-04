@@ -1,0 +1,347 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  banOperatorByAdmin,
+  fetchInitialPortalState,
+  loginAsDemoAccount,
+  loginWithCredentials,
+  logoutCurrentSession,
+  registerOperatorAccount,
+  resetSimulationState,
+  simulateCombatMatch,
+  unbanOperatorByAdmin,
+  updateActiveServerMap,
+} from '../services/serverApi';
+import {
+  AuditLogEntry,
+  PlayerProfile,
+  PortalTab,
+  ServerLiveStatus,
+  SimulatedMatchSummary,
+  UserRole,
+} from '../types/mcb';
+
+export interface TacticalToast {
+  id: string;
+  type: 'success' | 'info' | 'warning' | 'danger';
+  title: string;
+  message: string;
+}
+
+interface ServerContextValue {
+  isLoading: boolean;
+  serverStatus: ServerLiveStatus | null;
+  players: PlayerProfile[];
+  currentUser: PlayerProfile | null;
+  auditLogs: AuditLogEntry[];
+  activeTab: PortalTab;
+  setActiveTab: (tab: PortalTab) => void;
+  isAuthModalOpen: boolean;
+  openAuthModal: () => void;
+  closeAuthModal: () => void;
+  toasts: TacticalToast[];
+  pushToast: (toast: Omit<TacticalToast, 'id'>) => void;
+  dismissToast: (id: string) => void;
+  handleLogin: (nickname: string, password: string) => Promise<void>;
+  handleDemoLogin: (role: UserRole) => Promise<void>;
+  handleRegister: (
+    nickname: string,
+    password: string,
+    faction: PlayerProfile['faction']
+  ) => Promise<void>;
+  handleLogout: () => Promise<void>;
+  handleSimulateMatch: () => Promise<SimulatedMatchSummary | null>;
+  handleBanPlayer: (
+    targetPlayerId: string,
+    reason: string,
+    duration: string,
+    notes?: string
+  ) => Promise<void>;
+  handleUnbanPlayer: (targetPlayerId: string) => Promise<void>;
+  handleChangeMap: (newMap: string) => Promise<void>;
+  handleResetDemo: () => Promise<void>;
+}
+
+const ServerContext = createContext<ServerContextValue | undefined>(undefined);
+
+export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [isLoading, setIsLoading] = useState(true);
+  const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
+  const [players, setPlayers] = useState<PlayerProfile[]>([]);
+  const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [activeTab, setActiveTabState] = useState<PortalTab>('home');
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [toasts, setToasts] = useState<TacticalToast[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (toast: Omit<TacticalToast, 'id'>) => {
+      const id = `tst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
+      setTimeout(() => {
+        dismissToast(id);
+      }, 4800);
+    },
+    [dismissToast]
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    fetchInitialPortalState().then(({ db, currentUser: savedUser }) => {
+      if (!mounted) return;
+      setServerStatus(db.serverStatus);
+      setPlayers(db.players);
+      setAuditLogs(db.auditLogs);
+      setCurrentUser(savedUser);
+      setIsLoading(false);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const setActiveTab = useCallback(
+    (tab: PortalTab) => {
+      if (tab === 'dashboard' && !currentUser) {
+        setIsAuthModalOpen(true);
+        return;
+      }
+      if (tab === 'admin' && currentUser?.role !== 'admin') {
+        pushToast({
+          type: 'danger',
+          title: 'Credencial Insuficiente',
+          message: 'Área restrita ao Alto Comando Administrativo MCB.',
+        });
+        return;
+      }
+      setActiveTabState(tab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [currentUser, pushToast]
+  );
+
+  const handleLogin = useCallback(
+    async (nickname: string, password: string) => {
+      const user = await loginWithCredentials(nickname, password);
+      const { db } = await fetchInitialPortalState();
+      setServerStatus(db.serverStatus);
+      setPlayers(db.players);
+      setAuditLogs(db.auditLogs);
+      setCurrentUser(user);
+      setIsAuthModalOpen(false);
+      setActiveTabState('dashboard');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      pushToast({
+        type: 'success',
+        title: `Autenticado: ${user.nickname}`,
+        message: `Bem-vindo ao centro tático, ${user.rank}.`,
+      });
+    },
+    [pushToast]
+  );
+
+  const handleDemoLogin = useCallback(
+    async (role: UserRole) => {
+      const { user, db } = await loginAsDemoAccount(role);
+      setServerStatus(db.serverStatus);
+      setPlayers(db.players);
+      setAuditLogs(db.auditLogs);
+      setCurrentUser(user);
+      setIsAuthModalOpen(false);
+      setActiveTabState('dashboard');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      pushToast({
+        type: 'info',
+        title:
+          role === 'admin'
+            ? `Comando Admin Ativo (${user.nickname})`
+            : `Modo Operador (${user.nickname})`,
+        message:
+          role === 'admin'
+            ? 'Acesso liberado ao Dashboard Pessoal e à Área Administrativa.'
+            : 'Painel do Jogador carregado. Teste a simulação de XP e insígnias!',
+      });
+    },
+    [pushToast]
+  );
+
+  const handleRegister = useCallback(
+    async (nickname: string, password: string, faction: PlayerProfile['faction']) => {
+      const { user, db } = await registerOperatorAccount(nickname, password, faction);
+      setServerStatus(db.serverStatus);
+      setPlayers(db.players);
+      setAuditLogs(db.auditLogs);
+      setCurrentUser(user);
+      setIsAuthModalOpen(false);
+      setActiveTabState('dashboard');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      pushToast({
+        type: 'success',
+        title: 'Alistamento Concluído!',
+        message: `Operador ${user.nickname} registrado em ${faction}.`,
+      });
+    },
+    [pushToast]
+  );
+
+  const handleLogout = useCallback(async () => {
+    await logoutCurrentSession();
+    setCurrentUser(null);
+    if (activeTab === 'dashboard' || activeTab === 'admin') {
+      setActiveTabState('home');
+    }
+    pushToast({
+      type: 'info',
+      title: 'Sessão Encerrada',
+      message: 'Desconectado do terminal tático MCB.',
+    });
+  }, [activeTab, pushToast]);
+
+  const handleSimulateMatch = useCallback(async (): Promise<SimulatedMatchSummary | null> => {
+    if (!currentUser) return null;
+    const { updatedUser, db, summary } = await simulateCombatMatch(currentUser.id, 500);
+    setCurrentUser(updatedUser);
+    setPlayers(db.players);
+    setServerStatus(db.serverStatus);
+
+    if (summary.leveledUp) {
+      pushToast({
+        type: 'warning',
+        title: `Promoção Militar: Nível ${summary.newLevel}!`,
+        message: `Nova patente alcançada: ${summary.newRank}.`,
+      });
+    } else {
+      pushToast({
+        type: 'success',
+        title: `+${summary.xpGained} XP Registrados`,
+        message: `Relatório pós-missão: +${summary.killsAdded} abates e +1h operacional.`,
+      });
+    }
+
+    if (summary.newlyUnlockedBadges.length > 0) {
+      pushToast({
+        type: 'warning',
+        title: 'Nova Insígnia Desbloqueada!',
+        message: `Condecoração recebida: ${summary.newlyUnlockedBadges.join(', ')}`,
+      });
+    }
+
+    return summary;
+  }, [currentUser, pushToast]);
+
+  const handleBanPlayer = useCallback(
+    async (targetPlayerId: string, reason: string, duration: string, notes?: string) => {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const db = await banOperatorByAdmin({
+        adminNick: currentUser.nickname,
+        targetPlayerId,
+        reason,
+        duration,
+        notes,
+      });
+      setPlayers([...db.players]);
+      setServerStatus({ ...db.serverStatus });
+      setAuditLogs([...db.auditLogs]);
+      const bannedPlayer = db.players.find((p) => p.id === targetPlayerId);
+      pushToast({
+        type: 'danger',
+        title: `Operador Banido: ${bannedPlayer?.nickname ?? ''}`,
+        message: `Motivo: ${reason} (${duration}). Registrado nos Logs de Auditoria.`,
+      });
+    },
+    [currentUser, pushToast]
+  );
+
+  const handleUnbanPlayer = useCallback(
+    async (targetPlayerId: string) => {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const db = await unbanOperatorByAdmin({
+        adminNick: currentUser.nickname,
+        targetPlayerId,
+      });
+      setPlayers([...db.players]);
+      setServerStatus({ ...db.serverStatus });
+      setAuditLogs([...db.auditLogs]);
+      const target = db.players.find((p) => p.id === targetPlayerId);
+      pushToast({
+        type: 'success',
+        title: `Banimento Revogado`,
+        message: `${target?.nickname ?? 'Operador'} reabilitado para acesso ao servidor.`,
+      });
+    },
+    [currentUser, pushToast]
+  );
+
+  const handleChangeMap = useCallback(
+    async (newMap: string) => {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const db = await updateActiveServerMap({
+        adminNick: currentUser.nickname,
+        newMap,
+      });
+      setServerStatus({ ...db.serverStatus });
+      setAuditLogs([...db.auditLogs]);
+      pushToast({
+        type: 'info',
+        title: 'Mapa do Servidor Atualizado',
+        message: `Em rotação ao vivo: ${newMap}`,
+      });
+    },
+    [currentUser, pushToast]
+  );
+
+  const handleResetDemo = useCallback(async () => {
+    const { db, currentUser: refreshedUser } = await resetSimulationState();
+    setServerStatus({ ...db.serverStatus });
+    setPlayers([...db.players]);
+    setAuditLogs([...db.auditLogs]);
+    setCurrentUser(refreshedUser);
+    pushToast({
+      type: 'info',
+      title: 'Estado de Demonstração Restaurado',
+      message: 'Todos os dados simulados voltaram ao padrão inicial.',
+    });
+  }, [pushToast]);
+
+  return (
+    <ServerContext.Provider
+      value={{
+        isLoading,
+        serverStatus,
+        players,
+        currentUser,
+        auditLogs,
+        activeTab,
+        setActiveTab,
+        isAuthModalOpen,
+        openAuthModal: () => setIsAuthModalOpen(true),
+        closeAuthModal: () => setIsAuthModalOpen(false),
+        toasts,
+        pushToast,
+        dismissToast,
+        handleLogin,
+        handleDemoLogin,
+        handleRegister,
+        handleLogout,
+        handleSimulateMatch,
+        handleBanPlayer,
+        handleUnbanPlayer,
+        handleChangeMap,
+        handleResetDemo,
+      }}
+    >
+      {children}
+    </ServerContext.Provider>
+  );
+};
+
+export function useServer(): ServerContextValue {
+  const ctx = useContext(ServerContext);
+  if (!ctx) {
+    throw new Error('useServer deve ser usado dentro de <ServerProvider>.');
+  }
+  return ctx;
+}

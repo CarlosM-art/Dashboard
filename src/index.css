@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #0B0E11;
+    color: #E2E8F0;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0B0E11;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #232B35;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4B6B43;
+  }
+}
+
+@layer utilities {
+  .tactical-grid {
+    background-image:
+      linear-gradient(to right, rgba(35, 43, 53, 0.35) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(35, 43, 53, 0.35) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .hud-card {
+    background-color: #141920;
+    border: 1px solid #232B35;
+    position: relative;
+  }
+
+  .hud-corners::before,
+  .hud-corners::after {
+    content: '';
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+  }
+
+  .hud-corners::before {
+    top: -1px;
+    left: -1px;
+    border-top: 2px solid #4B6B43;
+    border-left: 2px solid #4B6B43;
+  }
+
+  .hud-corners::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 2px solid #4B6B43;
+    border-right: 2px solid #4B6B43;
+  }
+}
