@@ -104,6 +104,7 @@ interface ServerContextValue {
   dismissToast: (id: string) => void;
   handleLogin: (nickname: string, password: string) => Promise<void>;
   handleDemoLogin: (role: UserRole) => Promise<void>;
+  handleAdminApiKeyLogin: (apiKey: string) => Promise<void>;
   handleRegister: (
     nickname: string,
     password: string,
@@ -466,6 +467,47 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [pushToast]
   );
 
+  const handleAdminApiKeyLogin = useCallback(
+    async (rawKey: string) => {
+      const clean = rawKey.trim();
+      if (!clean) {
+        throw new Error('Informe a STAFF_API_KEY para autenticar como Administrador.');
+      }
+
+      const data = await fetchStaffLogsApi(clean, true);
+      if (!data || data.error) {
+        throw new Error(data?.error || 'API Key da Staff inválida ou não autorizada.');
+      }
+
+      sessionStorage.setItem(STAFF_KEY_STORAGE, clean);
+      setStaffKey(clean);
+      setStaffLogs(data);
+
+      const { user, db } = await loginAsDemoAccount('admin');
+      setServerStatus((prev) => prev ?? db.serverStatus);
+      setPlayers(db.players);
+      setAuditLogs(db.auditLogs);
+      setCurrentUser(user);
+      setIsAuthModalOpen(false);
+      setActiveTabState('admin');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      const [cLogs, rStatus] = await Promise.all([
+        fetchStaffConsoleLogsApi(clean, true),
+        checkRconStatusApi(clean),
+      ]);
+      if (cLogs && !('error' in cLogs)) setConsoleLogs(cLogs);
+      setRconStatus(rStatus);
+
+      pushToast({
+        type: 'success',
+        title: `Admin Autenticado (${user.nickname})`,
+        message: 'Área Administrativa, Logs da Staff e RCON desbloqueados via API Key.',
+      });
+    },
+    [pushToast]
+  );
+
   const handleRegister = useCallback(
     async (nickname: string, password: string, faction: PlayerProfile['faction']) => {
       const { user, db } = await registerOperatorAccount(nickname, password, faction);
@@ -722,6 +764,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         dismissToast,
         handleLogin,
         handleDemoLogin,
+        handleAdminApiKeyLogin,
         handleRegister,
         handleLogout,
         handleSimulateMatch,

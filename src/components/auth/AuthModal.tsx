@@ -1,9 +1,21 @@
-import React from 'react';
-import { ShieldCheck, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertCircle, Eye, EyeOff, KeyRound, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { useServer } from '../../context/ServerContext';
 
 export const AuthModal: React.FC = () => {
-  const { isAuthModalOpen, closeAuthModal, oauthProviders, pushToast } = useServer();
+  const {
+    isAuthModalOpen,
+    closeAuthModal,
+    oauthProviders,
+    handleAdminApiKeyLogin,
+    pushToast,
+  } = useServer();
+
+  const [showAdminForm, setShowAdminForm] = useState(false);
+  const [apiKey, setApiKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [submittingAdmin, setSubmittingAdmin] = useState(false);
+  const [adminError, setAdminError] = useState<string | null>(null);
 
   if (!isAuthModalOpen) return null;
 
@@ -21,6 +33,25 @@ export const AuthModal: React.FC = () => {
 
   const triggerSteamLogin = () => {
     window.location.href = '/api/auth/steam';
+  };
+
+  const onAdminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminError(null);
+    if (!apiKey.trim()) {
+      setAdminError('Digite a API Key administrativa.');
+      return;
+    }
+    setSubmittingAdmin(true);
+    try {
+      await handleAdminApiKeyLogin(apiKey);
+      setApiKey('');
+      setShowAdminForm(false);
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'API Key inválida.');
+    } finally {
+      setSubmittingAdmin(false);
+    }
   };
 
   return (
@@ -88,6 +119,76 @@ export const AuthModal: React.FC = () => {
               <span className="text-slate-200">.env</span>.
             </div>
           )}
+
+          {/* Acesso Administrativo via API Key */}
+          <div className="pt-2 border-t border-[#232B35]">
+            {!showAdminForm ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdminForm(true);
+                  setAdminError(null);
+                }}
+                className="w-full py-2.5 px-4 rounded bg-[#141920] hover:bg-[#EF4444]/15 border border-[#232B35] hover:border-[#EF4444]/60 text-slate-300 hover:text-red-200 flex items-center justify-center gap-2 text-xs font-mono uppercase tracking-wider transition-colors"
+              >
+                <ShieldAlert className="w-4 h-4 text-[#EF4444]" />
+                <span>Acesso Admin (API Key)</span>
+              </button>
+            ) : (
+              <form onSubmit={onAdminSubmit} className="space-y-3 bg-[#0B0E11] border border-[#EF4444]/40 rounded-lg p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-red-300 flex items-center gap-1.5 font-semibold">
+                    <KeyRound className="w-3.5 h-3.5 text-[#EF4444]" />
+                    Login Admin via API Key
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdminForm(false);
+                      setAdminError(null);
+                    }}
+                    className="font-mono text-[10px] text-slate-500 hover:text-slate-300"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+
+                {adminError && (
+                  <div className="bg-[#EF4444]/15 border border-[#EF4444]/60 rounded p-2.5 flex items-start gap-2 text-xs text-red-200">
+                    <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
+                    <span>{adminError}</span>
+                  </div>
+                )}
+
+                <div className="relative">
+                  <input
+                    type={showKey ? 'text' : 'password'}
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder="Cole sua STAFF_API_KEY..."
+                    autoComplete="off"
+                    className="w-full px-3 py-2.5 pr-10 rounded bg-[#141920] border border-[#232B35] focus:border-[#EF4444] focus:outline-none text-xs sm:text-sm text-white font-mono placeholder:text-slate-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                    aria-label="Mostrar ou ocultar chave"
+                  >
+                    {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submittingAdmin}
+                  className="w-full py-2.5 px-4 rounded bg-[#EF4444]/85 hover:bg-[#EF4444] disabled:opacity-50 text-white text-xs sm:text-sm font-semibold transition-colors"
+                >
+                  {submittingAdmin ? 'Validando API Key...' : 'Entrar como Administrador'}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </div>
