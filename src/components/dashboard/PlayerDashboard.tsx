@@ -141,12 +141,22 @@ export const PlayerDashboard: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
             {/* Avatar Tático */}
             <div className="relative w-20 h-20 rounded-lg bg-[#0B0E11] border-2 border-[#F59E0B]/80 flex flex-col items-center justify-center shrink-0 shadow-lg">
-              <span className="font-mono text-[10px] text-[#06B6D4] tracking-widest">
-                {currentUser.avatarCode}
-              </span>
-              <span className="font-display font-bold text-2xl text-[#F59E0B] leading-none mt-0.5">
-                {rankTier.code}
-              </span>
+              {currentUser.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.nickname}
+                  className="w-full h-full object-cover rounded-md"
+                />
+              ) : (
+                <>
+                  <span className="font-mono text-[10px] text-[#06B6D4] tracking-widest">
+                    {currentUser.avatarCode}
+                  </span>
+                  <span className="font-display font-bold text-2xl text-[#F59E0B] leading-none mt-0.5">
+                    {rankTier.code}
+                  </span>
+                </>
+              )}
               <span className="absolute -bottom-2 px-2 py-0.5 rounded bg-[#4B6B43] text-[10px] font-mono font-semibold text-white border border-[#5B8052]">
                 NV.{currentUser.level}
               </span>
@@ -163,6 +173,16 @@ export const PlayerDashboard: React.FC = () => {
                 {currentUser.role === 'admin' && (
                   <span className="px-2 py-0.5 rounded bg-[#EF4444]/20 border border-[#EF4444]/60 text-red-300 font-mono text-[11px] uppercase">
                     Credencial Admin
+                  </span>
+                )}
+                {currentUser.authProvider === 'discord' && (
+                  <span className="px-2 py-0.5 rounded bg-[#5865F2]/20 border border-[#5865F2]/60 text-indigo-200 font-mono text-[11px] uppercase">
+                    Discord Vinculado
+                  </span>
+                )}
+                {currentUser.authProvider === 'steam' && (
+                  <span className="px-2 py-0.5 rounded bg-[#1b2838] border border-[#66c0f4]/60 text-[#66c0f4] font-mono text-[11px] uppercase">
+                    Steam Vinculada
                   </span>
                 )}
               </div>

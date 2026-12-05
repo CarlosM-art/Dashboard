@@ -3,14 +3,17 @@ import {
   banOperatorByAdmin,
   checkRconStatusApi,
   createSupportTicketApi,
+  exchangeOAuthTicket,
   fetchInitialPortalState,
   fetchLiveKillfeedApi,
   fetchLiveServerA2S,
+  fetchOAuthProvidersStatus,
   fetchStaffConsoleLogsApi,
   fetchStaffLogsApi,
   fetchSupportTickets,
   loginAsDemoAccount,
   loginWithCredentials,
+  loginWithExternalProvider,
   logoutCurrentSession,
   rconAnnounceApi,
   rconModerationApi,
@@ -27,6 +30,7 @@ import type { RconActionResult } from '../services/serverApi';
 import {
   AuditLogEntry,
   LiveKillfeedData,
+  OAuthProvidersStatus,
   PlayerProfile,
   PortalTab,
   ServerLiveStatus,
@@ -64,6 +68,7 @@ interface ServerContextValue {
   refreshStaffLogs: () => Promise<void>;
   lockStaffLogs: () => void;
   rconStatus: RconActionResult | null;
+  oauthProviders: OAuthProvidersStatus | null;
   checkRconStatus: () => Promise<void>;
   executeRconAction: (
     action: 'ban' | 'unban' | 'kick',
@@ -132,6 +137,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [consoleLogs, setConsoleLogs] = useState<StaffConsoleLogsData | null>(null);
   const [isSyncingStaff, setIsSyncingStaff] = useState(false);
   const [rconStatus, setRconStatus] = useState<RconActionResult | null>(null);
+  const [oauthProviders, setOauthProviders] = useState<OAuthProvidersStatus | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -190,14 +196,59 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setCurrentUser(savedUser);
       setIsLoading(false);
 
-      const [live, kf, loadedTickets] = await Promise.all([
+      const [live, kf, loadedTickets, providers] = await Promise.all([
         fetchLiveServerA2S(false),
         fetchLiveKillfeedApi(false),
         fetchSupportTickets(),
+        fetchOAuthProvidersStatus(),
       ]);
       if (mounted && live) setServerStatus(live);
       if (mounted && kf) setKillfeed(kf);
       if (mounted) setTickets(loadedTickets);
+      if (mounted && providers) setOauthProviders(providers);
+
+      // Processa retorno de autenticação externa (Discord OAuth2 / Steam OpenID)
+      const params = new URLSearchParams(window.location.search);
+      const oauthTicket = params.get('oauth_ticket');
+      const oauthError = params.get('oauth_error');
+
+      if (oauthTicket || oauthError) {
+        const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+
+      if (oauthError && mounted) {
+        pushToast({
+          type: 'warning',
+          title: 'Autenticação Externa',
+          message: oauthError,
+        });
+      } else if (oauthTicket && mounted) {
+        const exchanged = await exchangeOAuthTicket(oauthTicket);
+        if (exchanged.ok && exchanged.profile && mounted) {
+          const { user, db: updatedDb, isNewAccount } = await loginWithExternalProvider(
+            exchanged.profile
+          );
+          setPlayers(updatedDb.players);
+          setCurrentUser(user);
+          setIsAuthModalOpen(false);
+          setActiveTabState('dashboard');
+          const providerLabel = exchanged.profile.provider === 'discord' ? 'Discord' : 'Steam';
+          pushToast({
+            type: 'success',
+            title: isNewAccount
+              ? `Alistamento via ${providerLabel} concluído!`
+              : `Conectado via ${providerLabel}: ${user.nickname}`,
+            message: `Bem-vindo ao centro tático MCB, ${user.nickname}.`,
+          });
+        } else if (mounted) {
+          pushToast({
+            type: 'danger',
+            title: 'Falha na Autenticação',
+            message: exchanged.error || 'Não foi possível validar sua sessão externa.',
+          });
+        }
+      }
     });
 
     const intervalId = window.setInterval(async () => {
@@ -649,6 +700,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         refreshStaffLogs,
         lockStaffLogs,
         rconStatus,
+        oauthProviders,
         checkRconStatus,
         executeRconAction,
         sendRconAnnouncement,

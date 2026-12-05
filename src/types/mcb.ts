@@ -249,6 +249,29 @@ export interface PlayerProfile {
   status: PlayerStatus;
   accountCreatedAt: string;
   banDetails?: BanDetails;
+  authProvider?: 'local' | 'discord' | 'steam';
+  discordId?: string;
+  steamId?: string;
+  avatarUrl?: string;
+}
+
+export interface ExternalAuthProfile {
+  provider: 'discord' | 'steam';
+  providerId: string;
+  nickname: string;
+  username: string;
+  avatarUrl: string | null;
+  isAdmin: boolean;
+}
+
+export interface OAuthProvidersStatus {
+  discordConfigured: boolean;
+  steamConfigured: boolean;
+  steamHasApiKey: boolean;
+  callbacks: {
+    discord: string;
+    steam: string;
+  };
 }
 
 export interface ServerLiveStatus {

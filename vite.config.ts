@@ -14,6 +14,15 @@ import {
   rconKickPlayer,
   rconSendAnnouncement,
 } from './server/rconClient.mjs';
+// @ts-expect-error modulo ESM Node para Autenticação Discord OAuth2 e Steam OpenID
+import {
+  getOAuthProvidersStatus,
+  buildDiscordLoginRedirect,
+  handleDiscordCallback,
+  buildSteamLoginRedirect,
+  handleSteamCallback,
+  consumeAuthTicket,
+} from './server/oauthService.mjs';
 
 interface MiddlewareReq {
   url?: string;
@@ -35,6 +44,13 @@ function sendJson(res: MiddlewareRes, status: number, body: unknown) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
+}
+
+function sendRedirect(res: MiddlewareRes, location: string) {
+  res.statusCode = 302;
+  res.setHeader('Location', location);
+  res.setHeader('Cache-Control', 'no-store');
+  res.end('');
 }
 
 function readJsonBody(req: MiddlewareReq): Promise<Record<string, unknown>> {
@@ -151,6 +167,42 @@ function mcbLiveTelemetryPlugin(): Plugin {
         message: String(body.message || ''),
       });
       sendJson(res, result.ok ? 200 : 502, result);
+    });
+
+    // Rotas de Autenticação Externa (Discord OAuth2 + Steam OpenID 2.0)
+    middlewares.use('/api/auth/providers', (req, res) => {
+      sendJson(res, 200, getOAuthProvidersStatus(req));
+    });
+
+    middlewares.use('/api/auth/exchange', (req, res) => {
+      const parsed = new URL(req.url || '/', 'http://localhost');
+      const ticket = parsed.searchParams.get('ticket') || '';
+      const profile = consumeAuthTicket(ticket);
+      if (!profile) {
+        return sendJson(res, 401, { ok: false, error: 'Ticket de autenticação inválido ou expirado.' });
+      }
+      sendJson(res, 200, { ok: true, profile });
+    });
+
+    middlewares.use('/api/auth/discord/callback', async (req, res) => {
+      const parsed = new URL(req.url || '/', 'http://localhost');
+      const target = await handleDiscordCallback(req, parsed);
+      sendRedirect(res, target);
+    });
+
+    middlewares.use('/api/auth/discord', (req, res) => {
+      const { redirectUrl } = buildDiscordLoginRedirect(req);
+      sendRedirect(res, redirectUrl);
+    });
+
+    middlewares.use('/api/auth/steam/callback', async (req, res) => {
+      const parsed = new URL(req.url || '/', 'http://localhost');
+      const target = await handleSteamCallback(req, parsed);
+      sendRedirect(res, target);
+    });
+
+    middlewares.use('/api/auth/steam', (req, res) => {
+      sendRedirect(res, buildSteamLoginRedirect(req));
     });
   };
 

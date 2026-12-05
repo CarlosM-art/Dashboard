@@ -12,6 +12,14 @@ import {
   rconKickPlayer,
   rconSendAnnouncement,
 } from './rconClient.mjs';
+import {
+  getOAuthProvidersStatus,
+  buildDiscordLoginRedirect,
+  handleDiscordCallback,
+  buildSteamLoginRedirect,
+  handleSteamCallback,
+  consumeAuthTicket,
+} from './oauthService.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -154,6 +162,52 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(result.ok ? 200 : 502, headers);
     res.end(JSON.stringify(result));
+    return;
+  }
+
+  if (url.pathname === '/api/auth/providers') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(getOAuthProvidersStatus(req)));
+    return;
+  }
+
+  if (url.pathname === '/api/auth/exchange') {
+    const ticket = url.searchParams.get('ticket') || '';
+    const profile = consumeAuthTicket(ticket);
+    if (!profile) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: false, error: 'Ticket de autenticação inválido ou expirado.' }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, profile }));
+    return;
+  }
+
+  if (url.pathname === '/api/auth/discord/callback') {
+    const target = await handleDiscordCallback(req, url);
+    res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
+
+  if (url.pathname === '/api/auth/discord') {
+    const { redirectUrl } = buildDiscordLoginRedirect(req);
+    res.writeHead(302, { Location: redirectUrl, 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
+
+  if (url.pathname === '/api/auth/steam/callback') {
+    const target = await handleSteamCallback(req, url);
+    res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
+
+  if (url.pathname === '/api/auth/steam') {
+    res.writeHead(302, { Location: buildSteamLoginRedirect(req), 'Cache-Control': 'no-store' });
+    res.end();
     return;
   }
 

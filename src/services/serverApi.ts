@@ -7,7 +7,9 @@ import {
 } from '../data/progressionData';
 import {
   AuditLogEntry,
+  ExternalAuthProfile,
   LiveKillfeedData,
+  OAuthProvidersStatus,
   PlayerProfile,
   ServerLiveStatus,
   SimulatedMatchSummary,
@@ -1059,6 +1061,89 @@ export async function updateSupportTicketStatusApi(params: {
   });
   writeTicketsDb(updated);
   return updated;
+}
+
+export async function fetchOAuthProvidersStatus(): Promise<OAuthProvidersStatus | null> {
+  try {
+    const res = await fetch('/api/auth/providers', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as OAuthProvidersStatus;
+  } catch {
+    return null;
+  }
+}
+
+export async function exchangeOAuthTicket(
+  ticket: string
+): Promise<{ ok: boolean; profile?: ExternalAuthProfile; error?: string }> {
+  try {
+    const res = await fetch(`/api/auth/exchange?ticket=${encodeURIComponent(ticket)}`, {
+      cache: 'no-store',
+    });
+    return (await res.json()) as { ok: boolean; profile?: ExternalAuthProfile; error?: string };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Erro ao validar sessão.' };
+  }
+}
+
+export async function loginWithExternalProvider(profile: ExternalAuthProfile): Promise<{
+  user: PlayerProfile;
+  db: PersistedPortalDatabase;
+  isNewAccount: boolean;
+}> {
+  const db = readDatabase();
+  const isDiscord = profile.provider === 'discord';
+
+  let user = db.players.find((p) =>
+    isDiscord ? p.discordId === profile.providerId : p.steamId === profile.providerId
+  );
+
+  let isNewAccount = false;
+
+  if (user) {
+    user.nickname = profile.nickname || user.nickname;
+    user.avatarUrl = profile.avatarUrl || user.avatarUrl;
+    user.authProvider = profile.provider;
+    if (profile.isAdmin) user.role = 'admin';
+    if (user.status === 'offline') user.status = 'online';
+  } else {
+    isNewAccount = true;
+    const prefix = isDiscord ? 'DC' : 'ST';
+    const shortId = profile.providerId.slice(-4) || String(Math.floor(1000 + Math.random() * 8999));
+    user = {
+      id: `plr-${profile.provider}-${profile.providerId}`,
+      nickname: profile.nickname,
+      password: '',
+      role: profile.isAdmin ? 'admin' : 'player',
+      callsign: `${prefix}-${shortId}`,
+      faction: 'UK — Ucrânia',
+      avatarCode: `${prefix}-${shortId.slice(-2)}`,
+      level: 1,
+      rank: getRankForLevel(1).title,
+      currentXp: 250,
+      nextLevelXp: getXpRequiredForLevel(1),
+      totalXp: 250,
+      kills: 0,
+      deaths: 0,
+      hoursPlayed: 0,
+      matchesWon: 0,
+      matchesPlayed: 0,
+      favoriteWeapon: 'M4A1 Block II SOPMOD 5.56mm',
+      favoriteWeaponKills: 0,
+      unlockedBadgeIds: [],
+      status: 'online',
+      accountCreatedAt: new Date().toLocaleDateString('pt-BR'),
+      authProvider: profile.provider,
+      discordId: isDiscord ? profile.providerId : undefined,
+      steamId: !isDiscord ? profile.providerId : undefined,
+      avatarUrl: profile.avatarUrl || undefined,
+    };
+    db.players.unshift(user);
+  }
+
+  writeDatabase(db);
+  localStorage.setItem(STORAGE_SESSION_KEY, user.id);
+  return { user: { ...user }, db, isNewAccount };
 }
 
 export async function updatePlayerFavoriteWeapon(
