@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { loadLocalEnv } from './envLoader.mjs';
 
 const DAMAGE_LABELS = {
@@ -33,6 +34,19 @@ const HITZONE_LABELS = {
   RFoot: 'Pé Dir.',
 };
 
+const FACTION_JOIN_REGEX =
+  /INFO: Faction: player (.+?) \(playerID = \d+ \| UUID = ([0-9a-f-]+)\) has joined faction .*?\(([A-Za-z0-9_-]+)\)/;
+
+const CHAT_LOG_REGEX =
+  /^(\d{2}:\d{2}:\d{2})\.\d+\s+SCRIPT\s*:\s+\[GM Tools\]\[ChatMonitor\]\[Log\] Svr:'.*?' \| SenderID:(\d+) \| Name:'(.*?)' \| UID:'(.*?)' \| Chan:'(.*?)' \| Msg:'(.*)'\s*$/;
+
+const CHAT_CHANNELS = {
+  Global: { code: 'GLOBAL', label: 'Geral' },
+  Faction: { code: 'TEAM', label: 'Equipe' },
+  Group: { code: 'SQUAD', label: 'Esquadrão' },
+  Local: { code: 'LOCAL', label: 'Local' },
+};
+
 function normalizeFaction(rawFaction) {
   const code = (rawFaction || '').toUpperCase();
   if (
@@ -63,9 +77,57 @@ const PVP_REGEX =
 const ENV_REGEX =
   /^(\d{2}:\d{2}:\d{2})\.\d+\s+SCRIPT\s*:\s+INFO: KILL ([A-Z_]+): (.+?) \(playerID = \d+ \| UUID = ([0-9a-f-]+)\) from ([A-Za-z0-9_-]+) faction at <[^>]+> was killed by AI(?:\s+With last inflicted damage type ([A-Z_]+) to the '([^']+)' hit zone)?/;
 
+const AUTH_PLAYER_REGEX =
+  /^(\d{2}:\d{2}:\d{2})\.\d+\s+BACKEND\s*:\s+Authenticated player:\s+rplIdentity=(0x[0-9a-fA-F]+)\s+identityId=([0-9a-f-]+)\s+name=(.+)$/;
+
+const BE_PLATFORM_REGEX =
+  /^(\d{2}:\d{2}:\d{2})\.\d+\s+DEFAULT\s*:\s+BattlEye Server: Setting GUID for player identity=(0x[0-9a-fA-F]+), GUID=(\S+)$/;
+
+const BE_GUID_REGEX =
+  /^(\d{2}:\d{2}:\d{2})\.\d+\s+DEFAULT\s*:\s+BattlEye Server: 'Player #(\d+) (.+) - BE GUID: ([0-9a-fA-F]+)'$/;
+
+const UPDATING_PLAYER_REGEX =
+  /^(\d{2}:\d{2}:\d{2})\.\d+\s+NETWORK\s*:\s+### Updating player: PlayerId=\d+, Name=(.+), rplIdentity=(0x[0-9a-fA-F]+), IdentityId=([0-9a-f-]+)$/;
+
+const SAT_JOIN_REGEX =
+  /^(\d{2}:\d{2}:\d{2})\.\d+\s+SCRIPT\s*:\s+ServerAdminTools \| Event serveradmintools_player_joined \| player: (.+), identity: ([0-9a-f-]+)$/;
+
+const BE_DISCONNECT_REGEX =
+  /^(\d{2}:\d{2}:\d{2})\.\d+\s+DEFAULT\s*:\s+BattlEye Server: 'Player #(\d+) (.+) disconnected'$/;
+
 function parseConsoleKillFeed(logText, logFolderDateStr) {
   const events = [];
   const playerStatsMap = new Map();
+  const connectionEvents = [];
+  const identityByName = new Map();
+  const identityByRpl = new Map();
+  const identityByBeSlot = new Map();
+  const sessionRosterMap = new Map();
+  const factionByUuid = new Map();
+  const chatRaw = [];
+
+  const upsertIdentity = ({ name, rpl, bohemiaGuid, beGuid, platformId, beSlot }) => {
+    const cleanName = name ? name.trim() : '';
+    const prev =
+      (cleanName && identityByName.get(cleanName)) ||
+      (rpl && identityByRpl.get(rpl)) ||
+      (beSlot && identityByBeSlot.get(beSlot)) ||
+      {};
+
+    const merged = {
+      name: cleanName || prev.name || 'Desconhecido',
+      rpl: rpl || prev.rpl || null,
+      bohemiaGuid: bohemiaGuid || prev.bohemiaGuid || null,
+      beGuid: beGuid || prev.beGuid || null,
+      platformId: platformId || prev.platformId || null,
+      beSlot: beSlot || prev.beSlot || null,
+    };
+
+    if (merged.name) identityByName.set(merged.name, merged);
+    if (merged.rpl) identityByRpl.set(merged.rpl, merged);
+    if (merged.beSlot) identityByBeSlot.set(merged.beSlot, merged);
+    return merged;
+  };
 
   let afuKills = 0;
   let afrfKills = 0;
@@ -97,8 +159,134 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
 
   const lines = logText.split(/\r?\n/);
   let seq = 0;
+  let connSeq = 0;
 
   for (const line of lines) {
+    // 1. Eventos de Autenticação, GUID e Conexão/Desconexão
+    if (
+      line.includes('Authenticated player:') ||
+      line.includes('BattlEye Server:') ||
+      line.includes('### Updating player:') ||
+      line.includes('serveradmintools_player_joined')
+    ) {
+      const authMatch = line.match(AUTH_PLAYER_REGEX);
+      if (authMatch) {
+        const [, , rpl, bohemiaGuid, name] = authMatch;
+        upsertIdentity({ name, rpl: rpl.toLowerCase(), bohemiaGuid });
+        continue;
+      }
+
+      const platMatch = line.match(BE_PLATFORM_REGEX);
+      if (platMatch) {
+        const [, , rpl, platformId] = platMatch;
+        upsertIdentity({ rpl: rpl.toLowerCase(), platformId });
+        continue;
+      }
+
+      const beGuidMatch = line.match(BE_GUID_REGEX);
+      if (beGuidMatch) {
+        const [, , beSlot, name, beGuid] = beGuidMatch;
+        upsertIdentity({ name, beSlot, beGuid });
+        continue;
+      }
+
+      const updMatch = line.match(UPDATING_PLAYER_REGEX);
+      if (updMatch) {
+        const [, , name, rpl, bohemiaGuid] = updMatch;
+        upsertIdentity({ name, rpl: rpl.toLowerCase(), bohemiaGuid });
+        continue;
+      }
+
+      const joinMatch = line.match(SAT_JOIN_REGEX);
+      if (joinMatch) {
+        const [, timeStr, rawName, bohemiaGuid] = joinMatch;
+        const playerName = rawName.trim();
+        const idInfo = upsertIdentity({ name: playerName, bohemiaGuid });
+        connSeq += 1;
+        connectionEvents.push({
+          id: `${logFolderDateStr}-conn-${connSeq}`,
+          time: timeStr,
+          action: 'JOIN',
+          playerName,
+          bohemiaGuid: idInfo.bohemiaGuid || bohemiaGuid,
+          beGuid: idInfo.beGuid,
+          platformId: idInfo.platformId,
+        });
+        sessionRosterMap.set(idInfo.bohemiaGuid || playerName, {
+          playerName,
+          bohemiaGuid: idInfo.bohemiaGuid || bohemiaGuid,
+          beGuid: idInfo.beGuid,
+          platformId: idInfo.platformId,
+          status: 'online',
+          lastSeenTime: timeStr,
+        });
+        continue;
+      }
+
+      const discMatch = line.match(BE_DISCONNECT_REGEX);
+      if (discMatch) {
+        const [, timeStr, beSlot, rawName] = discMatch;
+        const playerName = rawName.trim();
+        const idInfo =
+          identityByBeSlot.get(beSlot) ||
+          identityByName.get(playerName) || {
+            bohemiaGuid: null,
+            beGuid: null,
+            platformId: null,
+          };
+        connSeq += 1;
+        connectionEvents.push({
+          id: `${logFolderDateStr}-conn-${connSeq}`,
+          time: timeStr,
+          action: 'LEAVE',
+          playerName,
+          bohemiaGuid: idInfo.bohemiaGuid || null,
+          beGuid: idInfo.beGuid || null,
+          platformId: idInfo.platformId || null,
+        });
+        const rosterKey = idInfo.bohemiaGuid || playerName;
+        const prevRoster = sessionRosterMap.get(rosterKey);
+        sessionRosterMap.set(rosterKey, {
+          playerName,
+          bohemiaGuid: idInfo.bohemiaGuid || prevRoster?.bohemiaGuid || null,
+          beGuid: idInfo.beGuid || prevRoster?.beGuid || null,
+          platformId: idInfo.platformId || prevRoster?.platformId || null,
+          status: 'offline',
+          lastSeenTime: timeStr,
+        });
+        continue;
+      }
+    }
+
+    // 2. Mensagens de chat (GM Tools ChatMonitor)
+    if (line.includes('[ChatMonitor][Log]')) {
+      const chatMatch = line.match(CHAT_LOG_REGEX);
+      if (chatMatch) {
+        const [, timeStr, senderId, name, uid, chanRaw, msg] = chatMatch;
+        const channel = CHAT_CHANNELS[chanRaw] || { code: 'OTHER', label: chanRaw || 'Outro' };
+        chatRaw.push({
+          time: timeStr,
+          senderId: Number(senderId),
+          playerName: name.trim(),
+          uid: uid && uid !== 'Unavailable' ? uid : null,
+          channelCode: channel.code,
+          channelLabel: channel.label,
+          message: msg,
+        });
+      }
+      continue;
+    }
+
+    // 3. Entrada em facção (mapeia UUID -> UK/RUS para separar o chat por equipe)
+    if (line.includes('INFO: Faction: player')) {
+      const facMatch = line.match(FACTION_JOIN_REGEX);
+      if (facMatch) {
+        const [, , uuid, factionKey] = facMatch;
+        factionByUuid.set(uuid, normalizeFaction(factionKey));
+      }
+      continue;
+    }
+
     if (!line.includes('INFO: KILL ')) continue;
 
     const pvpMatch = line.match(PVP_REGEX);
@@ -216,6 +404,31 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
     .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
     .slice(0, 10);
 
+  const chatMessages = chatRaw
+    .slice(-300)
+    .map((c, idx) => {
+      const fac =
+        (c.uid && factionByUuid.get(c.uid)) ||
+        (c.uid && playerStatsMap.get(c.uid)
+          ? {
+              code: playerStatsMap.get(c.uid).factionCode,
+              label: playerStatsMap.get(c.uid).factionLabel,
+            }
+          : null);
+      return {
+        id: `${logFolderDateStr}-chat-${idx}`,
+        ...c,
+        factionCode: fac?.code || 'NONE',
+        factionLabel: fac?.label || 'Sem equipe',
+      };
+    })
+    .reverse();
+
+  const sessionPlayers = Array.from(sessionRosterMap.values()).sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'online' ? -1 : 1;
+    return b.lastSeenTime.localeCompare(a.lastSeenTime);
+  });
+
   return {
     sessionFolder: logFolderDateStr,
     summary: {
@@ -225,9 +438,14 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
       totalHeadshots,
       totalTeamkills,
       longestShot,
+      totalJoins: connectionEvents.filter((c) => c.action === 'JOIN').length,
+      totalLeaves: connectionEvents.filter((c) => c.action === 'LEAVE').length,
     },
     topKillers,
     recentKills: events.slice(-80).reverse(),
+    connectionLogs: connectionEvents.slice(-150).reverse(),
+    sessionPlayers,
+    chatMessages,
   };
 }
 
@@ -327,7 +545,7 @@ async function fetchKillfeedOnce(force = false) {
   };
 }
 
-export async function getLiveKillfeed(force = false) {
+async function getFullKillfeed(force = false) {
   const now = Date.now();
   if (!force && cachedKillfeed && now - cachedAt < KILLFEED_CACHE_TTL_MS) {
     return cachedKillfeed;
@@ -358,4 +576,53 @@ export async function getLiveKillfeed(force = false) {
     });
 
   return inflightKillfeed;
+}
+
+// ---------------------------------------------------------------------------
+// Camada pública x privada
+// Chat, GUIDs e histórico de conexões só saem pelo endpoint da staff.
+// ---------------------------------------------------------------------------
+
+export async function getLiveKillfeed(force = false) {
+  const full = await getFullKillfeed(force);
+  const {
+    connectionLogs: _connectionLogs,
+    sessionPlayers: _sessionPlayers,
+    chatMessages: _chatMessages,
+    ...publicData
+  } = full;
+  if (publicData.summary) {
+    const { totalJoins: _j, totalLeaves: _l, ...safeSummary } = publicData.summary;
+    publicData.summary = safeSummary;
+  }
+  return publicData;
+}
+
+export async function getStaffLogs(force = false) {
+  const full = await getFullKillfeed(force);
+  return {
+    configured: full.configured,
+    error: full.error,
+    stale: full.stale,
+    syncedAt: full.syncedAt,
+    sessionFolder: full.sessionFolder,
+    summary: full.summary
+      ? { totalJoins: full.summary.totalJoins ?? 0, totalLeaves: full.summary.totalLeaves ?? 0 }
+      : null,
+    connectionLogs: full.connectionLogs ?? [],
+    sessionPlayers: full.sessionPlayers ?? [],
+    chatMessages: full.chatMessages ?? [],
+  };
+}
+
+// Retorna 'ok' | 'invalid' | 'unconfigured'
+export function checkStaffKey(provided) {
+  loadLocalEnv();
+  const expected = process.env.STAFF_API_KEY;
+  if (!expected || expected.length < 16) return 'unconfigured';
+  if (typeof provided !== 'string' || provided.length === 0) return 'invalid';
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return 'invalid';
+  return crypto.timingSafeEqual(a, b) ? 'ok' : 'invalid';
 }

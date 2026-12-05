@@ -49,6 +49,38 @@ export interface LiveSessionTopKiller {
   longestKillM: number;
 }
 
+export interface PlayerConnectionLog {
+  id: string;
+  time: string;
+  action: 'JOIN' | 'LEAVE';
+  playerName: string;
+  bohemiaGuid: string | null;
+  beGuid: string | null;
+  platformId: string | null;
+}
+
+export interface LiveChatMessage {
+  id: string;
+  time: string;
+  senderId: number;
+  playerName: string;
+  uid: string | null;
+  channelCode: 'GLOBAL' | 'TEAM' | 'SQUAD' | 'LOCAL' | 'OTHER';
+  channelLabel: string;
+  message: string;
+  factionCode: string;
+  factionLabel: string;
+}
+
+export interface SessionRosterPlayer {
+  playerName: string;
+  bohemiaGuid: string | null;
+  beGuid: string | null;
+  platformId: string | null;
+  status: 'online' | 'offline';
+  lastSeenTime: string;
+}
+
 export interface LiveKillfeedData {
   configured: boolean;
   error?: string;
@@ -60,6 +92,8 @@ export interface LiveKillfeedData {
     afrfKills: number;
     totalHeadshots: number;
     totalTeamkills: number;
+    totalJoins?: number;
+    totalLeaves?: number;
     longestShot: {
       distanceM: number;
       killer: string | null;
@@ -68,6 +102,15 @@ export interface LiveKillfeedData {
   } | null;
   topKillers: LiveSessionTopKiller[];
   recentKills: LiveKillEvent[];
+}
+
+export interface StaffLogsData {
+  error?: string;
+  syncedAt?: string;
+  summary: { totalJoins: number; totalLeaves: number } | null;
+  connectionLogs: PlayerConnectionLog[];
+  sessionPlayers: SessionRosterPlayer[];
+  chatMessages: LiveChatMessage[];
 }
 
 export interface BanDetails {

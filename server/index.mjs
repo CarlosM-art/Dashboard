@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getLiveMcbServerStatus } from './a2sQuery.mjs';
-import { getLiveKillfeed } from './killfeedService.mjs';
+import { getLiveKillfeed, getStaffLogs, checkStaffKey } from './killfeedService.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -52,6 +52,32 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ configured: false, error: String(err), recentKills: [] }));
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/staff-logs') {
+    const raw = req.headers['x-staff-key'];
+    const provided = Array.isArray(raw) ? raw[0] : raw;
+    const check = checkStaffKey(provided);
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+    if (check === 'unconfigured') {
+      res.writeHead(503, headers);
+      res.end(JSON.stringify({ error: 'STAFF_API_KEY não configurada no servidor.' }));
+      return;
+    }
+    if (check !== 'ok') {
+      res.writeHead(401, headers);
+      res.end(JSON.stringify({ error: 'Chave da staff inválida.' }));
+      return;
+    }
+    try {
+      const force = url.searchParams.get('force') === '1';
+      res.writeHead(200, headers);
+      res.end(JSON.stringify(await getStaffLogs(force)));
+    } catch (err) {
+      res.writeHead(500, headers);
+      res.end(JSON.stringify({ error: String(err) }));
     }
     return;
   }

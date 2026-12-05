@@ -11,6 +11,7 @@ import {
   PlayerProfile,
   ServerLiveStatus,
   SimulatedMatchSummary,
+  StaffLogsData,
   UserRole,
 } from '../types/mcb';
 
@@ -774,6 +775,19 @@ export async function fetchLiveKillfeedApi(force = false): Promise<LiveKillfeedD
   } catch {
     return null;
   }
+}
+
+export async function fetchStaffLogsApi(staffKey: string, force = false): Promise<StaffLogsData> {
+  const response = await fetch(force ? '/api/staff-logs?force=1' : '/api/staff-logs', {
+    cache: 'no-store',
+    headers: { 'x-staff-key': staffKey },
+  });
+  if (response.status === 401) throw new Error('Chave da staff inválida.');
+  if (response.status === 503) {
+    throw new Error('O servidor do portal ainda não tem STAFF_API_KEY configurada no .env.');
+  }
+  if (!response.ok) throw new Error(`Falha ao carregar logs da staff (HTTP ${response.status}).`);
+  return (await response.json()) as StaffLogsData;
 }
 
 export async function resetSimulationState(): Promise<{

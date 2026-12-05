@@ -4,6 +4,7 @@ import {
   fetchInitialPortalState,
   fetchLiveKillfeedApi,
   fetchLiveServerA2S,
+  fetchStaffLogsApi,
   loginAsDemoAccount,
   loginWithCredentials,
   logoutCurrentSession,
@@ -20,8 +21,11 @@ import {
   PortalTab,
   ServerLiveStatus,
   SimulatedMatchSummary,
+  StaffLogsData,
   UserRole,
 } from '../types/mcb';
+
+const STAFF_KEY_STORAGE = 'mcb_staff_key_session';
 
 export interface TacticalToast {
   id: string;
@@ -37,6 +41,12 @@ interface ServerContextValue {
   killfeed: LiveKillfeedData | null;
   isSyncingKillfeed: boolean;
   refreshKillfeed: () => Promise<void>;
+  staffLogs: StaffLogsData | null;
+  staffUnlocked: boolean;
+  isSyncingStaff: boolean;
+  unlockStaffLogs: (key: string) => Promise<void>;
+  refreshStaffLogs: () => Promise<void>;
+  lockStaffLogs: () => void;
   serverStatus: ServerLiveStatus | null;
   players: PlayerProfile[];
   currentUser: PlayerProfile | null;
@@ -76,6 +86,11 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isSyncingA2S, setIsSyncingA2S] = useState(false);
   const [killfeed, setKillfeed] = useState<LiveKillfeedData | null>(null);
   const [isSyncingKillfeed, setIsSyncingKillfeed] = useState(false);
+  const [staffKey, setStaffKey] = useState<string>(
+    () => sessionStorage.getItem(STAFF_KEY_STORAGE) ?? ''
+  );
+  const [staffLogs, setStaffLogs] = useState<StaffLogsData | null>(null);
+  const [isSyncingStaff, setIsSyncingStaff] = useState(false);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
@@ -155,6 +170,55 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.clearInterval(intervalId);
     };
   }, []);
+
+  const lockStaffLogs = useCallback(() => {
+    sessionStorage.removeItem(STAFF_KEY_STORAGE);
+    setStaffKey('');
+    setStaffLogs(null);
+  }, []);
+
+  const unlockStaffLogs = useCallback(async (key: string) => {
+    const data = await fetchStaffLogsApi(key.trim(), true);
+    sessionStorage.setItem(STAFF_KEY_STORAGE, key.trim());
+    setStaffKey(key.trim());
+    setStaffLogs(data);
+  }, []);
+
+  const refreshStaffLogs = useCallback(async () => {
+    if (!staffKey) return;
+    setIsSyncingStaff(true);
+    try {
+      setStaffLogs(await fetchStaffLogsApi(staffKey, true));
+    } catch {
+      lockStaffLogs();
+    } finally {
+      setIsSyncingStaff(false);
+    }
+  }, [staffKey, lockStaffLogs]);
+
+  // Logs da staff: só carregam para admin logado com a chave válida
+  useEffect(() => {
+    if (currentUser?.role !== 'admin') {
+      if (staffKey) lockStaffLogs();
+      return;
+    }
+    if (!staffKey) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const data = await fetchStaffLogsApi(staffKey, false);
+        if (active) setStaffLogs(data);
+      } catch {
+        if (active) lockStaffLogs();
+      }
+    };
+    load();
+    const id = window.setInterval(load, 12000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [currentUser?.role, staffKey, lockStaffLogs]);
 
   const setActiveTab = useCallback(
     (tab: PortalTab) => {
@@ -368,6 +432,12 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         killfeed,
         isSyncingKillfeed,
         refreshKillfeed: () => refreshKillfeed(true),
+        staffLogs,
+        staffUnlocked: Boolean(staffKey) && staffLogs !== null,
+        isSyncingStaff,
+        unlockStaffLogs,
+        refreshStaffLogs,
+        lockStaffLogs,
         serverStatus,
         players,
         currentUser,
