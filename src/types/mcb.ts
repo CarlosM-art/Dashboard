@@ -138,6 +138,53 @@ export interface OfficialModerationLog {
   duration?: string;
 }
 
+export interface CrashSuspect {
+  name: string;
+  occurrences: number;
+  confidence: 'Alta' | 'Média' | 'Indício';
+}
+
+export interface CrashDiagnosis {
+  category: string;
+  severity: 'LOW' | 'HIGH' | 'CRITICAL';
+  probableCause: string;
+  recommendation: string;
+  topSuspects: CrashSuspect[];
+  criticalEvidence: string[];
+}
+
+export interface SavedCrashReport {
+  id: string;
+  fingerprint: string;
+  detectedAtBrasilia: string;
+  sessionFolder: string;
+  serverOnlineAtDetection: boolean;
+  map: string;
+  category: string;
+  severity: 'LOW' | 'HIGH' | 'CRITICAL';
+  probableCause: string;
+  recommendation: string;
+  topSuspects: CrashSuspect[];
+  criticalEvidence: string[];
+  lastConsoleLines: string[];
+}
+
+export interface ConsoleLogLine {
+  id: string;
+  level: 'FATAL' | 'ERROR' | 'WARN' | 'INFO';
+  text: string;
+}
+
+export interface StaffConsoleLogsData {
+  syncedAtBrasilia: string;
+  serverOnline: boolean;
+  activeSession: string;
+  hasCrashFile: boolean;
+  liveDiagnosis: CrashDiagnosis;
+  consoleLines: ConsoleLogLine[];
+  crashReports: SavedCrashReport[];
+}
+
 export interface StaffLogsData {
   error?: string;
   syncedAt?: string;

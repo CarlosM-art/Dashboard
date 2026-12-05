@@ -11,6 +11,7 @@ import {
   PlayerProfile,
   ServerLiveStatus,
   SimulatedMatchSummary,
+  StaffConsoleLogsData,
   StaffLogsData,
   UserRole,
 } from '../types/mcb';
@@ -835,6 +836,23 @@ export async function rconAnnounceApi(
     body: JSON.stringify(payload),
   });
   return (await res.json()) as RconActionResult;
+}
+
+export async function fetchStaffConsoleLogsApi(
+  staffKey: string,
+  force = false
+): Promise<StaffConsoleLogsData> {
+  const response = await fetch(
+    force ? '/api/staff/console-logs?force=1' : '/api/staff/console-logs',
+    {
+      cache: 'no-store',
+      headers: { 'x-staff-key': staffKey },
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Falha ao carregar logs do console (HTTP ${response.status}).`);
+  }
+  return (await response.json()) as StaffConsoleLogsData;
 }
 
 export async function resetSimulationState(): Promise<{

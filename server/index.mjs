@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getLiveMcbServerStatus } from './a2sQuery.mjs';
 import { getLiveKillfeed, getStaffLogs, checkStaffKey } from './killfeedService.mjs';
+import { getStaffConsoleAndCrashData } from './consoleLogsService.mjs';
 import {
   testRconConnection,
   rconBanPlayer,
@@ -82,6 +83,27 @@ const server = http.createServer(async (req, res) => {
       const force = url.searchParams.get('force') === '1';
       res.writeHead(200, headers);
       res.end(JSON.stringify(await getStaffLogs(force)));
+    } catch (err) {
+      res.writeHead(500, headers);
+      res.end(JSON.stringify({ error: String(err) }));
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/staff/console-logs') {
+    const raw = req.headers['x-staff-key'];
+    const provided = Array.isArray(raw) ? raw[0] : raw;
+    const check = checkStaffKey(provided);
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+    if (check !== 'ok') {
+      res.writeHead(check === 'unconfigured' ? 503 : 401, headers);
+      res.end(JSON.stringify({ error: 'Acesso negado.' }));
+      return;
+    }
+    try {
+      const force = url.searchParams.get('force') === '1';
+      res.writeHead(200, headers);
+      res.end(JSON.stringify(await getStaffConsoleAndCrashData(force)));
     } catch (err) {
       res.writeHead(500, headers);
       res.end(JSON.stringify({ error: String(err) }));

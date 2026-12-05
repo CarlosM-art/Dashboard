@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import { getLiveMcbServerStatus } from './server/a2sQuery.mjs';
 // @ts-expect-error modulo ESM Node para Killfeed RazeHost
 import { getLiveKillfeed, getStaffLogs, checkStaffKey } from './server/killfeedService.mjs';
+// @ts-expect-error modulo ESM Node para Logs do Console e Detector de Crash
+import { getStaffConsoleAndCrashData } from './server/consoleLogsService.mjs';
 // @ts-expect-error modulo ESM Node para BattlEye RCON
 import {
   testRconConnection,
@@ -91,6 +93,16 @@ function mcbLiveTelemetryPlugin(): Plugin {
       try {
         const force = Boolean(req.url && req.url.includes('force=1'));
         sendJson(res, 200, await getStaffLogs(force));
+      } catch (err) {
+        sendJson(res, 500, { error: String(err) });
+      }
+    });
+
+    middlewares.use('/api/staff/console-logs', async (req, res) => {
+      if (!requireStaffAuth(req, res)) return;
+      try {
+        const force = Boolean(req.url && req.url.includes('force=1'));
+        sendJson(res, 200, await getStaffConsoleAndCrashData(force));
       } catch (err) {
         sendJson(res, 500, { error: String(err) });
       }

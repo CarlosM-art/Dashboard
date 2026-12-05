@@ -17,5 +17,6 @@ out/
 # Logs & OS
 *.log
 npm-debug.log*
+.mcb-crash-reports.json
 Thumbs.db
 .DS_Store

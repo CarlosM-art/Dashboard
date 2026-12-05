@@ -5,6 +5,7 @@ import {
   fetchInitialPortalState,
   fetchLiveKillfeedApi,
   fetchLiveServerA2S,
+  fetchStaffConsoleLogsApi,
   fetchStaffLogsApi,
   loginAsDemoAccount,
   loginWithCredentials,
@@ -25,6 +26,7 @@ import {
   PortalTab,
   ServerLiveStatus,
   SimulatedMatchSummary,
+  StaffConsoleLogsData,
   StaffLogsData,
   UserRole,
 } from '../types/mcb';
@@ -46,6 +48,7 @@ interface ServerContextValue {
   isSyncingKillfeed: boolean;
   refreshKillfeed: () => Promise<void>;
   staffLogs: StaffLogsData | null;
+  consoleLogs: StaffConsoleLogsData | null;
   staffUnlocked: boolean;
   isSyncingStaff: boolean;
   unlockStaffLogs: (key: string) => Promise<void>;
@@ -105,6 +108,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     () => sessionStorage.getItem(STAFF_KEY_STORAGE) ?? ''
   );
   const [staffLogs, setStaffLogs] = useState<StaffLogsData | null>(null);
+  const [consoleLogs, setConsoleLogs] = useState<StaffConsoleLogsData | null>(null);
   const [isSyncingStaff, setIsSyncingStaff] = useState(false);
   const [rconStatus, setRconStatus] = useState<RconActionResult | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
@@ -191,6 +195,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     sessionStorage.removeItem(STAFF_KEY_STORAGE);
     setStaffKey('');
     setStaffLogs(null);
+    setConsoleLogs(null);
     setRconStatus(null);
   }, []);
 
@@ -233,17 +238,27 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const unlockStaffLogs = useCallback(async (key: string) => {
-    const data = await fetchStaffLogsApi(key.trim(), true);
-    sessionStorage.setItem(STAFF_KEY_STORAGE, key.trim());
-    setStaffKey(key.trim());
+    const trimmed = key.trim();
+    const [data, consoleData] = await Promise.all([
+      fetchStaffLogsApi(trimmed, true),
+      fetchStaffConsoleLogsApi(trimmed, true).catch(() => null),
+    ]);
+    sessionStorage.setItem(STAFF_KEY_STORAGE, trimmed);
+    setStaffKey(trimmed);
     setStaffLogs(data);
+    if (consoleData) setConsoleLogs(consoleData);
   }, []);
 
   const refreshStaffLogs = useCallback(async () => {
     if (!staffKey) return;
     setIsSyncingStaff(true);
     try {
-      setStaffLogs(await fetchStaffLogsApi(staffKey, true));
+      const [data, consoleData] = await Promise.all([
+        fetchStaffLogsApi(staffKey, true),
+        fetchStaffConsoleLogsApi(staffKey, true).catch(() => null),
+      ]);
+      setStaffLogs(data);
+      if (consoleData) setConsoleLogs(consoleData);
     } catch {
       lockStaffLogs();
     } finally {
@@ -261,8 +276,14 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     let active = true;
     const load = async () => {
       try {
-        const data = await fetchStaffLogsApi(staffKey, false);
-        if (active) setStaffLogs(data);
+        const [data, consoleData] = await Promise.all([
+          fetchStaffLogsApi(staffKey, false),
+          fetchStaffConsoleLogsApi(staffKey, false).catch(() => null),
+        ]);
+        if (active) {
+          setStaffLogs(data);
+          if (consoleData) setConsoleLogs(consoleData);
+        }
       } catch {
         if (active) lockStaffLogs();
       }
@@ -516,6 +537,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isSyncingKillfeed,
         refreshKillfeed: () => refreshKillfeed(true),
         staffLogs,
+        consoleLogs,
         staffUnlocked: Boolean(staffKey) && staffLogs !== null,
         isSyncingStaff,
         unlockStaffLogs,

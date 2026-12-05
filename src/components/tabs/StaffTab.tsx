@@ -17,6 +17,7 @@ import { useServer } from '../../context/ServerContext';
 import { STAFF_MEMBERS } from '../../data/portalContent';
 import { StaffMember } from '../../types/mcb';
 import { StaffChatPanel } from '../staff/StaffChatPanel';
+import { StaffConsolePanel } from '../staff/StaffConsolePanel';
 import { StaffLogsGate } from '../staff/StaffLogsGate';
 
 const ROLE_GROUPS: ('Todos' | StaffMember['roleGroup'])[] = [
@@ -377,6 +378,7 @@ export const StaffTab: React.FC = () => {
       </section>
 
       <StaffChatPanel />
+      <StaffConsolePanel />
       </StaffLogsGate>
 
       {/* SEÇÃO DE EQUIPE / STAFF ATUAL */}
