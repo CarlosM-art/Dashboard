@@ -1,6 +1,5 @@
 import React from 'react';
 import { AdminPanel } from './components/admin/AdminPanel';
-import { AdminTicketsTab } from './components/admin/AdminTicketsTab';
 import { AuthModal } from './components/auth/AuthModal';
 import { PlayerDashboard } from './components/dashboard/PlayerDashboard';
 import { Footer } from './components/layout/Footer';
@@ -30,7 +29,7 @@ const PortalRouter: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0B0E11] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#0B0E11] text-slate-100 overflow-x-hidden">
       <TopHeader />
       <main className="flex-1">
         {activeTab === 'home' && <HomeTab />}
@@ -44,7 +43,6 @@ const PortalRouter: React.FC = () => {
         {activeTab === 'staff' && <StaffTab />}
         {activeTab === 'dashboard' && <PlayerDashboard />}
         {activeTab === 'admin' && <AdminPanel />}
-        {activeTab === 'admin-tickets' && <AdminTicketsTab />}
       </main>
       <Footer />
       <AuthModal />

@@ -14,7 +14,6 @@ export type PortalTab =
   | 'lore'
   | 'staff'
   | 'tickets'
-  | 'admin-tickets'
   | 'dashboard'
   | 'admin';
 

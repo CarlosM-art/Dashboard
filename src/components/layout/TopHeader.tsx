@@ -6,7 +6,6 @@ import {
   Crosshair,
   FileText,
   Home,
-  Inbox,
   LayoutDashboard,
   LifeBuoy,
   LogIn,
@@ -34,7 +33,7 @@ const PUBLIC_NAV_ITEMS: { id: PortalTab; label: string; icon: React.ReactNode; l
   { id: 'weapons', label: 'Armas', icon: <Crosshair className="w-4 h-4" /> },
   { id: 'lore', label: 'Lore', icon: <ScrollText className="w-4 h-4" /> },
   { id: 'tickets', label: 'Tickets', icon: <LifeBuoy className="w-4 h-4" /> },
-  { id: 'staff', label: 'Staff Atual', icon: <Users className="w-4 h-4" /> },
+  { id: 'staff', label: 'Staff', icon: <Users className="w-4 h-4" /> },
 ];
 
 export const TopHeader: React.FC = () => {
@@ -182,12 +181,12 @@ export const TopHeader: React.FC = () => {
       </div>
 
       {/* BARRA DE NAVEGAÇÃO PRINCIPAL */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
         {/* Brand Logo MCB */}
         <button
           type="button"
           onClick={() => selectNav('home')}
-          className="flex items-center gap-3 text-left group shrink-0"
+          className="flex items-center gap-2.5 text-left group shrink-0"
         >
           <div className="w-10 h-10 rounded bg-[#4B6B43]/20 border border-[#4B6B43] flex flex-col items-center justify-center relative overflow-hidden group-hover:bg-[#4B6B43]/35 transition-colors">
             <span className="font-display font-bold text-base leading-none tracking-wider text-white">
@@ -197,18 +196,18 @@ export const TopHeader: React.FC = () => {
               BRASIL
             </span>
           </div>
-          <div className="hidden sm:block">
-            <div className="font-display font-bold text-lg tracking-wide leading-tight text-white">
+          <div className="hidden sm:block xl:hidden 2xl:block">
+            <div className="font-display font-bold text-base tracking-wide leading-tight text-white whitespace-nowrap">
               MODERN CONFLICT BRASIL
             </div>
-            <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
+            <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400 whitespace-nowrap">
               Comando Tático &amp; Operações MilSim
             </div>
           </div>
         </button>
 
         {/* Links Desktop */}
-        <nav className="hidden xl:flex items-center gap-1">
+        <nav className="hidden xl:flex items-center gap-0.5 min-w-0">
           {PUBLIC_NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -216,7 +215,7 @@ export const TopHeader: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => selectNav(item.id)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded text-sm font-medium transition-all ${
+                className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded text-xs 2xl:text-[13px] font-medium whitespace-nowrap transition-all ${
                   isActive
                     ? 'bg-[#4B6B43]/25 text-white border border-[#4B6B43]/70 shadow-sm'
                     : 'text-slate-300 hover:text-white hover:bg-[#141920] border border-transparent'
@@ -233,62 +232,50 @@ export const TopHeader: React.FC = () => {
         </nav>
 
         {/* Ações de Conta / Dashboard / Admin */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           {currentUser ? (
             <>
               <button
                 type="button"
                 onClick={() => selectNav('dashboard')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold border transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-semibold border whitespace-nowrap transition-all ${
                   activeTab === 'dashboard'
                     ? 'bg-[#4B6B43] text-white border-[#5B8052]'
                     : 'bg-[#141920] text-slate-100 border-[#232B35] hover:border-[#4B6B43]'
                 }`}
               >
-                <LayoutDashboard className="w-4 h-4 text-[#F59E0B]" />
+                <LayoutDashboard className="w-3.5 h-3.5 text-[#F59E0B]" />
                 <span>Dashboard</span>
-                <span className="hidden md:inline font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#0B0E11]/70 text-[#F59E0B]">
+                <span className="hidden 2xl:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#0B0E11]/70 text-[#F59E0B]">
                   Nv.{currentUser.level}
                 </span>
               </button>
 
               {currentUser.role === 'admin' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => selectNav('admin-tickets')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold border transition-all ${
-                      activeTab === 'admin-tickets'
-                        ? 'bg-[#F59E0B]/25 text-amber-200 border-[#F59E0B]'
-                        : 'bg-[#141920] text-amber-200 border-[#F59E0B]/40 hover:bg-[#F59E0B]/15'
-                    }`}
-                    title="Fila exclusiva de Tickets Abertos (Somente Admin)"
-                  >
-                    <Inbox className="w-4 h-4 text-[#F59E0B]" />
-                    <span className="hidden sm:inline">Tickets Abertos</span>
-                    {openTicketsCount > 0 && (
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EF4444] text-white font-bold">
-                        {openTicketsCount}
-                      </span>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => selectNav('admin')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold border transition-all ${
-                      activeTab === 'admin'
-                        ? 'bg-[#EF4444]/25 text-red-200 border-[#EF4444]'
-                        : 'bg-[#141920] text-red-300 border-[#EF4444]/40 hover:bg-[#EF4444]/15'
-                    }`}
-                  >
-                    <ShieldAlert className="w-4 h-4 text-[#EF4444]" />
-                    <span className="hidden sm:inline">Admin</span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => selectNav('admin')}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-semibold border whitespace-nowrap transition-all ${
+                    activeTab === 'admin'
+                      ? 'bg-[#EF4444]/25 text-red-200 border-[#EF4444]'
+                      : 'bg-[#141920] text-red-300 border-[#EF4444]/40 hover:bg-[#EF4444]/15'
+                  }`}
+                  title="Área Administrativa (RCON, Jogadores e Tickets Abertos)"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#EF4444]" />
+                  <span className="hidden sm:inline">Admin</span>
+                  {openTicketsCount > 0 && (
+                    <span
+                      className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F59E0B] text-[#0B0E11] font-bold leading-none"
+                      title={`${openTicketsCount} ticket(s) aguardando atendimento`}
+                    >
+                      {openTicketsCount}
+                    </span>
+                  )}
+                </button>
               )}
 
-              <div className="hidden md:flex flex-col items-end px-2 border-l border-[#232B35]">
+              <div className="hidden 2xl:flex flex-col items-end px-2 border-l border-[#232B35]">
                 <span className="text-xs font-semibold text-white leading-tight">
                   {currentUser.nickname}
                 </span>
@@ -301,9 +288,9 @@ export const TopHeader: React.FC = () => {
                 type="button"
                 onClick={handleLogout}
                 title="Encerrar sessão (Logout)"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#141920] hover:bg-[#EF4444]/15 text-slate-300 hover:text-red-300 border border-[#232B35] hover:border-[#EF4444]/50 text-xs font-medium transition-colors"
+                className="flex items-center gap-1 px-2 py-1.5 rounded bg-[#141920] hover:bg-[#EF4444]/15 text-slate-300 hover:text-red-300 border border-[#232B35] hover:border-[#EF4444]/50 text-xs font-medium whitespace-nowrap transition-colors"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Sair</span>
               </button>
             </>
@@ -311,7 +298,7 @@ export const TopHeader: React.FC = () => {
             <button
               type="button"
               onClick={openAuthModal}
-              className="flex items-center gap-2 px-4 py-2 rounded bg-[#4B6B43] hover:bg-[#5B8052] text-white text-sm font-semibold border border-[#5B8052] shadow transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#4B6B43] hover:bg-[#5B8052] text-white text-xs sm:text-sm font-semibold border border-[#5B8052] shadow whitespace-nowrap transition-colors"
             >
               <LogIn className="w-4 h-4" />
               <span>Login / Alistar</span>

@@ -24,7 +24,11 @@ const STATUS_STYLE: Record<TicketStatus, string> = {
 
 type QueueFilter = 'PENDING' | 'ALL' | TicketStatus;
 
-export const AdminTicketsTab: React.FC = () => {
+interface AdminTicketsTabProps {
+  embedded?: boolean;
+}
+
+export const AdminTicketsTab: React.FC<AdminTicketsTabProps> = ({ embedded = false }) => {
   const { currentUser, tickets, handleReplyTicket, handleUpdateTicketStatus } = useServer();
 
   const [statusFilter, setStatusFilter] = useState<QueueFilter>('PENDING');
@@ -91,18 +95,24 @@ export const AdminTicketsTab: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className={embedded ? 'space-y-5' : 'max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6'}>
       {/* Cabeçalho Exclusivo Admin */}
-      <div className="hud-card hud-corners rounded-lg p-6 border-[#EF4444]/40 bg-gradient-to-r from-[#141920] to-[#231417]">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div
+        className={
+          embedded
+            ? 'hud-card rounded-lg p-5 border-[#F59E0B]/40 flex flex-col md:flex-row md:items-center justify-between gap-4'
+            : 'hud-card hud-corners rounded-lg p-6 border-[#EF4444]/40 bg-gradient-to-r from-[#141920] to-[#231417]'
+        }
+      >
+        <div className={embedded ? 'contents' : 'flex flex-col md:flex-row md:items-center justify-between gap-4'}>
           <div>
             <div className="font-mono text-xs uppercase tracking-widest text-[#EF4444] flex items-center gap-2">
               <Inbox className="w-4 h-4 text-[#F59E0B]" /> FILA PRIVADA DE ATENDIMENTO // SOMENTE
               ADMINISTRADORES
             </div>
-            <h1 className="font-display font-bold text-3xl text-white mt-1">
+            <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mt-1">
               TICKETS ABERTOS DOS MEMBROS
-            </h1>
+            </h2>
             <p className="text-xs sm:text-sm text-slate-300 mt-1">
               Assuma chamados, responda diretamente aos membros e controle o status de cada
               denúncia ou suporte.

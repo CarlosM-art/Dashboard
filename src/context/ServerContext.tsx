@@ -354,7 +354,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setIsAuthModalOpen(true);
         return;
       }
-      if ((tab === 'admin' || tab === 'admin-tickets') && currentUser?.role !== 'admin') {
+      if (tab === 'admin' && currentUser?.role !== 'admin') {
         pushToast({
           type: 'danger',
           title: 'Credencial Insuficiente',
@@ -435,7 +435,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const handleLogout = useCallback(async () => {
     await logoutCurrentSession();
     setCurrentUser(null);
-    if (activeTab === 'dashboard' || activeTab === 'admin' || activeTab === 'admin-tickets') {
+    if (activeTab === 'dashboard' || activeTab === 'admin') {
       setActiveTabState('home');
     }
     pushToast({

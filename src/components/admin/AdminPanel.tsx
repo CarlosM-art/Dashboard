@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Copy,
   Filter,
+  Inbox,
   MapPin,
   Megaphone,
   Radio,
@@ -21,6 +22,7 @@ import { useServer } from '../../context/ServerContext';
 import { calculateKdRatio } from '../../data/progressionData';
 import { OfficialServerPlayer, PlayerStatus } from '../../types/mcb';
 import { StaffLogsGate } from '../staff/StaffLogsGate';
+import { AdminTicketsTab } from './AdminTicketsTab';
 
 const BAN_REASONS = [
   'Uso de Cheats / Hack',
@@ -42,6 +44,7 @@ export const AdminPanel: React.FC = () => {
   const {
     currentUser,
     serverStatus,
+    tickets,
     staffLogs,
     staffUnlocked,
     isSyncingStaff,
@@ -53,6 +56,11 @@ export const AdminPanel: React.FC = () => {
     sendRconAnnouncement,
     pushToast,
   } = useServer();
+
+  const [adminSection, setAdminSection] = useState<'rcon' | 'tickets'>('rcon');
+  const openTicketsCount = tickets.filter(
+    (t) => t.status === 'Aberto' || t.status === 'Em Atendimento'
+  ).length;
 
   const [announceTarget, setAnnounceTarget] = useState<'ALL' | 'UK' | 'RUS'>('ALL');
   const [announceMode, setAnnounceMode] = useState<'BOTH' | 'POPUP' | 'CHAT'>('CHAT');
@@ -236,6 +244,43 @@ export const AdminPanel: React.FC = () => {
         </div>
       </div>
 
+      {/* Sub-abas da Área Administrativa */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#232B35] pb-3">
+        <button
+          type="button"
+          onClick={() => setAdminSection('rcon')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded text-xs sm:text-sm font-semibold border transition-colors ${
+            adminSection === 'rcon'
+              ? 'bg-[#EF4444]/20 text-white border-[#EF4444]'
+              : 'bg-[#141920] text-slate-300 border-[#232B35] hover:border-slate-500'
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4 text-[#EF4444]" />
+          Jogadores, Banidos &amp; RCON
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminSection('tickets')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded text-xs sm:text-sm font-semibold border transition-colors ${
+            adminSection === 'tickets'
+              ? 'bg-[#F59E0B]/20 text-amber-100 border-[#F59E0B]'
+              : 'bg-[#141920] text-slate-300 border-[#232B35] hover:border-[#F59E0B]/50'
+          }`}
+        >
+          <Inbox className="w-4 h-4 text-[#F59E0B]" />
+          Tickets Abertos
+          {openTicketsCount > 0 && (
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EF4444] text-white font-bold">
+              {openTicketsCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {adminSection === 'tickets' ? (
+        <AdminTicketsTab embedded />
+      ) : (
       <StaffLogsGate>
         {/* STATUS DO RCON EM TEMPO REAL */}
         <div
@@ -716,6 +761,7 @@ export const AdminPanel: React.FC = () => {
           </div>
         </section>
       </StaffLogsGate>
+      )}
 
       {/* MODAL DE BANIMENTO REAL VIA RCON */}
       {banTarget && (
