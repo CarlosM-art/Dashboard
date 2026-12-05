@@ -11,27 +11,31 @@ export const LoreTab: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-10">
       {/* Cabeçalho Geopolítico */}
-      <div className="hud-card hud-corners rounded-lg p-6 sm:p-8 bg-gradient-to-r from-[#141920] via-[#141920] to-[#1A241E]">
+      <div className="hud-card hud-corners rounded-lg p-6 sm:p-8 bg-gradient-to-r from-[#141920] via-[#141920] to-[#1A241E] space-y-4">
         <div className="font-mono text-xs uppercase tracking-widest text-[#F59E0B] flex items-center gap-2">
-          <ScrollText className="w-4 h-4" /> ARQUIVO CONFIDENCIAL // DOSSIÊ GEOPOLÍTICO
+          <ScrollText className="w-4 h-4" /> LORE OFICIAL // ANO: 2028
         </div>
-        <h1 className="font-display font-bold text-3xl sm:text-4xl text-white mt-1">
-          TEATRO DE OPERAÇÕES — UK VS RUS
+        <h1 className="font-display font-bold text-3xl sm:text-4xl text-white">
+          MODERN CONFLICT BRASIL — ANO 2028
         </h1>
-        <p className="text-sm sm:text-base text-slate-300 mt-2 max-w-3xl leading-relaxed">
-          Navegue pelas fases reais e táticas do conflito moderno no Leste Europeu — de assaltos
-          aeromóveis em Hostomel às batalhas de trincheiras e blindados em Bakhmut, Donbas e
-          Zaporizhzhia.
+        <p className="text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
+          Em 2028, a <strong>OTAN</strong> entrou de forma definitiva no conflito envolvendo{' '}
+          <strong className="text-red-300">RÚSSIA</strong> e{' '}
+          <strong className="text-sky-300">UCRÂNIA</strong>, transformando a guerra em um confronto
+          ainda mais devastador. Armas, blindados, helicópteros, drones, minas e equipamentos
+          capturados do inimigo tomam o campo de batalha — e tudo o que você conquistar na{' '}
+          <strong className="text-[#F59E0B]">Frontline</strong> poderá ser mantido até o final da
+          guerra.
         </p>
       </div>
 
       {/* LINHA DO TEMPO INTERATIVA */}
       <section className="space-y-6">
         <div className="font-mono text-xs uppercase tracking-widest text-[#06B6D4]">
-          SELECIONE UM MARCO HISTÓRICO NA LINHA DO TEMPO
+          CAPÍTULOS DA LORE OFICIAL MCB
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {LORE_CHAPTERS.map((chap, idx) => {
             const isSelected = chap.id === activeChapter.id;
             return (

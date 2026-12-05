@@ -535,74 +535,47 @@ export const WEAPONS_DATA: WeaponSpec[] = [
 
 export const LORE_CHAPTERS: LoreChapter[] = [
   {
-    id: 'lore-hostomel',
-    year: 'FASE 01',
-    operationCode: 'ASSALTO AEROMÓVEL // NORTE',
-    title: 'A Batalha pelo Aeródromo de Hostomel',
-    location: 'Arredores de Kiev — Setor Norte',
+    id: 'lore-2028-otan',
+    year: 'ANO: 2028',
+    operationCode: 'ESCALADA DEFINITIVA',
+    title: 'A Entrada Definitiva da OTAN no Conflito',
+    location: 'Teatro de Guerra — Ucrânia (UK) vs Rússia (RUS)',
     summary:
-      'A abertura do conflito moderno em larga escala: dezenas de helicópteros Mi-8 e Ka-52 lançam um assalto aeromóvel para capturar a pista estratégica nos arredores da capital.',
+      'Em 2028, a OTAN entrou de forma definitiva no conflito envolvendo RÚSSIA e UCRÂNIA, transformando a guerra em um confronto ainda mais devastador.',
     narrative: [
-      'Nas primeiras horas da ofensiva, formações de helicópteros russos voando a baixa altitude sobre o Rio Dnipro desembarcaram tropas aerotransportadas VDV para estabelecer uma ponte aérea direta.',
-      'Brigadas de reação rápida da Ucrânia responderam com artilharia pesada e contra-ataques mecanizados, transformando o terminal de cargas em um dos combates de infantaria mais intensos do século XXI.',
+      'Em 2028, a OTAN entrou de forma definitiva no conflito envolvendo Rússia e Ucrânia, transformando a guerra em um confronto ainda mais devastador.',
+      'Armas, blindados, helicópteros, drones, minas e todo tipo de equipamento bélico estão sendo empregados no campo de batalha, causando destruição em territórios, infraestrutura e forças inimigas.',
+    ],
+    keyFactions: ['OTAN & Facção UK (Ucrânia)', 'Facção RUS (Rússia)'],
+  },
+  {
+    id: 'lore-2028-capturados',
+    year: '2028 // GUERRA TOTAL',
+    operationCode: 'ARSENAL APREENDIDO & INTELIGÊNCIA',
+    title: 'Veículos Capturados e Equipamentos do Inimigo',
+    location: 'Frente Leste — Linhas de Suprimento e Combate',
+    summary:
+      'Com a escalada do conflito, ambos os exércitos passaram a possuir veículos capturados, armamentos apreendidos, informações privilegiadas e equipamentos provenientes do inimigo.',
+    narrative: [
+      'Com a escalada do conflito, a linha que separava os arsenais de cada lado foi rompida: ambos os exércitos passaram a operar veículos capturados em combate, armamentos apreendidos em depósitos tomados e equipamentos provenientes do inimigo.',
+      'Informações privilegiadas e reconhecimento constante por drones e patrulhas definem quais setores permanecem de pé e quais caem sob fogo pesado.',
     ],
     keyFactions: ['Facção UK', 'Facção RUS'],
   },
   {
-    id: 'lore-kharkiv',
-    year: 'FASE 02',
-    operationCode: 'CONTRAOFENSIVA RELÂMPAGO',
-    title: 'Rompimento de Linhas em Kharkiv',
-    location: 'Oblast de Kharkiv — Eixo Kupiansk & Izium',
+    id: 'lore-frontline',
+    year: 'A FRONTLINE',
+    operationCode: 'PROGRESSÃO DE CARREIRA MCB',
+    title: 'De Soldado Comum às Operações Especiais',
+    location: 'Linha de Frente Ativa — Servidor MCB',
     summary:
-      'Unidades móveis da facção UK equipadas com Humvees e blindados velozes exploram brechas nas linhas defensivas da facção RUS.',
+      'Você entra no campo de batalha como um soldado comum, sem grande experiência e sem acesso imediato a equipamentos de operações especiais.',
     narrative: [
-      'Com o emprego coordenado de sistemas antitanque portáteis e esquadrões motorizados rápidos, o front nordeste torna-se uma guerra de manobra intensa entre UK e RUS.',
-      'Comboios rápidos cortaram rotas ferroviárias vitais de suprimento, provando no campo de batalha que logística e comunicação criptografada decidem campanhas inteiras.',
+      'Você entra no campo de batalha como um soldado comum, sem grande experiência e sem acesso imediato a equipamentos de operações especiais.',
+      'Conforme você participa das operações, conquista objetivos e demonstra seu valor, receberá reconhecimento, poderá subir de patente e terá acesso a equipamentos cada vez melhores.',
+      'Atenção: tudo o que você conquistar durante sua progressão poderá ser mantido até o final da guerra.',
     ],
-    keyFactions: ['Facção UK', 'Facção RUS'],
-  },
-  {
-    id: 'lore-bakhmut',
-    year: 'FASE 03',
-    operationCode: 'FORTALEZA URBANA // DONBAS',
-    title: 'O Cerco Urbano de Bakhmut',
-    location: 'Região Industrial de Donetsk (Donbas)',
-    summary:
-      'Combate quarteirão a quarteirão entre ruínas industriais, porões fortificados e redes de trincheiras interligadas sob chuva constante de artilharia.',
-    narrative: [
-      'No coração do Donbas, a guerra converteu-se em uma batalha implacável de atrito urbano. Cada prédio residencial, fábrica metalúrgica e cruzamento virou uma fortaleza disputada a curta distância.',
-      'Submetralhadoras silenciadas, granadas de mão, snipers posicionados em andares altos e evacuações médicas noturnas definiram a rotina dos esquadrões em combate.',
-    ],
-    keyFactions: ['Facção UK', 'Facção RUS'],
-  },
-  {
-    id: 'lore-zaporizhzhia',
-    year: 'FASE 04',
-    operationCode: 'MURALHA DO SUL & DNIPRO',
-    title: 'Duelos Blindados em Zaporizhzhia e Travessia do Dnipro',
-    location: 'Estepes do Sul & Margem Leste de Kherson',
-    summary:
-      'Tanques Leopard 2A6 e IFVs M2A2 Bradley enfrentam linhas fortificadas defendidas por T-90M, campos minados densos e aviação de ataque rasante.',
-    narrative: [
-      'Nas vastas planícies abertas do sul ucraniano, engenharia de combate e armas combinadas tornaram-se questão de sobrevivência: avançar sem sapadores ou cobertura antiaérea significa destruição imediata.',
-      'Simultaneamente, destacamentos anfíbios cruzam o Rio Dnipro em lanchas rápidas CB90 e botes Zodiac para abrir novas frentes na margem oposta.',
-    ],
-    keyFactions: ['Facção UK', 'Facção RUS'],
-  },
-  {
-    id: 'lore-atual',
-    year: 'ATUAL (MCB)',
-    operationCode: 'TEMPORADA 04: FRENTE LESTE',
-    title: 'O Front Decisivo no Servidor MCB — Modern Conflict Brasil',
-    location: 'Rotação Completa: Donbas, Bakhmut, Kharkiv & Zaporizhzhia',
-    summary:
-      'No servidor brasileiro MCB, você entra diretamente neste teatro moderno de alta letalidade com comunicação em português, tática coordenada e progressão persistente.',
-    narrative: [
-      'Toda a campanha da Temporada 04 reproduz fielmente os equipamentos, uniformes com fitas táticas, blindados e desafios logísticos do conflito Ucrânia vs Rússia no Arma Reforger.',
-      'Escolha sua facção, coordene seu Grupo de Combate pelo rádio, erga FOBs nas linhas de árvores e escreva seu histórico de patente no Modern Conflict Brasil.',
-    ],
-    keyFactions: ['Comunidade MCB Brasil', 'Facção UK', 'Facção RUS'],
+    keyFactions: ['Operadores MCB', 'Facção UK', 'Facção RUS'],
   },
 ];
 
