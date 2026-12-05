@@ -12,7 +12,8 @@ export const Footer: React.FC = () => {
     { tab: 'wiki', label: 'Wiki & Regras' },
     { tab: 'vehicles', label: 'Blindados & Aéreo' },
     { tab: 'weapons', label: 'Arsenal Tático' },
-    { tab: 'lore', label: 'Lore Geopolítica' },
+    { tab: 'lore', label: 'Lore Oficial 2028' },
+    { tab: 'tickets', label: 'Tickets de Suporte' },
     { tab: 'staff', label: 'Staff Atual' },
   ];
 

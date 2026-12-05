@@ -13,6 +13,8 @@ export type PortalTab =
   | 'weapons'
   | 'lore'
   | 'staff'
+  | 'tickets'
+  | 'admin-tickets'
   | 'dashboard'
   | 'admin';
 
@@ -267,6 +269,42 @@ export interface ServerLiveStatus {
   serverVersion?: string | null;
   isLiveA2S?: boolean;
   lastSyncedAt?: string;
+}
+
+export type TicketCategory =
+  | 'Denúncia de Jogador'
+  | 'Revisão de Banimento'
+  | 'Bug / Problema Técnico'
+  | 'Dúvida / Suporte Geral'
+  | 'Recrutamento / Clã';
+
+export type TicketPriority = 'Baixa' | 'Média' | 'Alta' | 'Urgente';
+
+export type TicketStatus = 'Aberto' | 'Em Atendimento' | 'Resolvido' | 'Fechado';
+
+export interface TicketMessage {
+  id: string;
+  senderNick: string;
+  senderRole: UserRole;
+  body: string;
+  sentAt: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  authorId: string;
+  authorNickname: string;
+  authorFaction: string;
+  category: TicketCategory;
+  priority: TicketPriority;
+  subject: string;
+  reportedPlayer?: string;
+  evidenceUrl?: string;
+  status: TicketStatus;
+  assignedAdmin?: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: TicketMessage[];
 }
 
 export interface AuditLogEntry {

@@ -2,21 +2,25 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import {
   banOperatorByAdmin,
   checkRconStatusApi,
+  createSupportTicketApi,
   fetchInitialPortalState,
   fetchLiveKillfeedApi,
   fetchLiveServerA2S,
   fetchStaffConsoleLogsApi,
   fetchStaffLogsApi,
+  fetchSupportTickets,
   loginAsDemoAccount,
   loginWithCredentials,
   logoutCurrentSession,
   rconAnnounceApi,
   rconModerationApi,
   registerOperatorAccount,
+  replySupportTicketApi,
   resetSimulationState,
   simulateCombatMatch,
   unbanOperatorByAdmin,
   updateActiveServerMap,
+  updateSupportTicketStatusApi,
 } from '../services/serverApi';
 import type { RconActionResult } from '../services/serverApi';
 import {
@@ -28,6 +32,10 @@ import {
   SimulatedMatchSummary,
   StaffConsoleLogsData,
   StaffLogsData,
+  SupportTicket,
+  TicketCategory,
+  TicketPriority,
+  TicketStatus,
   UserRole,
 } from '../types/mcb';
 
@@ -65,6 +73,17 @@ interface ServerContextValue {
     mode: 'BOTH' | 'POPUP' | 'CHAT';
     message: string;
   }) => Promise<RconActionResult>;
+  tickets: SupportTicket[];
+  handleCreateTicket: (payload: {
+    category: TicketCategory;
+    priority: TicketPriority;
+    subject: string;
+    description: string;
+    reportedPlayer?: string;
+    evidenceUrl?: string;
+  }) => Promise<SupportTicket | null>;
+  handleReplyTicket: (ticketId: string, body: string) => Promise<void>;
+  handleUpdateTicketStatus: (ticketId: string, status: TicketStatus) => Promise<void>;
   serverStatus: ServerLiveStatus | null;
   players: PlayerProfile[];
   currentUser: PlayerProfile | null;
@@ -113,6 +132,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [rconStatus, setRconStatus] = useState<RconActionResult | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [activeTab, setActiveTabState] = useState<PortalTab>('home');
@@ -168,21 +188,25 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setCurrentUser(savedUser);
       setIsLoading(false);
 
-      const [live, kf] = await Promise.all([
+      const [live, kf, loadedTickets] = await Promise.all([
         fetchLiveServerA2S(false),
         fetchLiveKillfeedApi(false),
+        fetchSupportTickets(),
       ]);
       if (mounted && live) setServerStatus(live);
       if (mounted && kf) setKillfeed(kf);
+      if (mounted) setTickets(loadedTickets);
     });
 
     const intervalId = window.setInterval(async () => {
-      const [live, kf] = await Promise.all([
+      const [live, kf, loadedTickets] = await Promise.all([
         fetchLiveServerA2S(false),
         fetchLiveKillfeedApi(false),
+        fetchSupportTickets(),
       ]);
       if (mounted && live) setServerStatus(live);
       if (mounted && kf) setKillfeed(kf);
+      if (mounted) setTickets(loadedTickets);
     }, 12000);
 
     return () => {
@@ -330,7 +354,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setIsAuthModalOpen(true);
         return;
       }
-      if (tab === 'admin' && currentUser?.role !== 'admin') {
+      if ((tab === 'admin' || tab === 'admin-tickets') && currentUser?.role !== 'admin') {
         pushToast({
           type: 'danger',
           title: 'Credencial Insuficiente',
@@ -411,7 +435,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const handleLogout = useCallback(async () => {
     await logoutCurrentSession();
     setCurrentUser(null);
-    if (activeTab === 'dashboard' || activeTab === 'admin') {
+    if (activeTab === 'dashboard' || activeTab === 'admin' || activeTab === 'admin-tickets') {
       setActiveTabState('home');
     }
     pushToast({
@@ -527,6 +551,70 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, [pushToast]);
 
+  const handleCreateTicket = useCallback(
+    async (payload: {
+      category: TicketCategory;
+      priority: TicketPriority;
+      subject: string;
+      description: string;
+      reportedPlayer?: string;
+      evidenceUrl?: string;
+    }): Promise<SupportTicket | null> => {
+      if (!currentUser) {
+        setIsAuthModalOpen(true);
+        return null;
+      }
+      const { ticket, tickets: updated } = await createSupportTicketApi({
+        author: currentUser,
+        ...payload,
+      });
+      setTickets(updated);
+      pushToast({
+        type: 'success',
+        title: `Ticket ${ticket.id} Aberto`,
+        message: 'Sua solicitação foi encaminhada para a equipe administrativa.',
+      });
+      return ticket;
+    },
+    [currentUser, pushToast]
+  );
+
+  const handleReplyTicket = useCallback(
+    async (ticketId: string, body: string) => {
+      if (!currentUser || !body.trim()) return;
+      const updated = await replySupportTicketApi({
+        ticketId,
+        sender: currentUser,
+        body,
+      });
+      setTickets(updated);
+      pushToast({
+        type: 'info',
+        title: `Resposta enviada (${ticketId})`,
+        message: 'Mensagem registrada no histórico do ticket.',
+      });
+    },
+    [currentUser, pushToast]
+  );
+
+  const handleUpdateTicketStatus = useCallback(
+    async (ticketId: string, status: TicketStatus) => {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const updated = await updateSupportTicketStatusApi({
+        ticketId,
+        status,
+        adminNick: currentUser.nickname,
+      });
+      setTickets(updated);
+      pushToast({
+        type: 'success',
+        title: `Ticket ${ticketId}: ${status}`,
+        message: `Status atualizado por ${currentUser.nickname}.`,
+      });
+    },
+    [currentUser, pushToast]
+  );
+
   return (
     <ServerContext.Provider
       value={{
@@ -547,6 +635,10 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         checkRconStatus,
         executeRconAction,
         sendRconAnnouncement,
+        tickets,
+        handleCreateTicket,
+        handleReplyTicket,
+        handleUpdateTicketStatus,
         serverStatus,
         players,
         currentUser,

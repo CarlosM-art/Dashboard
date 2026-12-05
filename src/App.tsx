@@ -1,5 +1,6 @@
 import React from 'react';
 import { AdminPanel } from './components/admin/AdminPanel';
+import { AdminTicketsTab } from './components/admin/AdminTicketsTab';
 import { AuthModal } from './components/auth/AuthModal';
 import { PlayerDashboard } from './components/dashboard/PlayerDashboard';
 import { Footer } from './components/layout/Footer';
@@ -9,6 +10,7 @@ import { HomeTab } from './components/tabs/HomeTab';
 import { KillfeedTab } from './components/tabs/KillfeedTab';
 import { LoreTab } from './components/tabs/LoreTab';
 import { StaffTab } from './components/tabs/StaffTab';
+import { TicketsTab } from './components/tabs/TicketsTab';
 import { TutorialsTab } from './components/tabs/TutorialsTab';
 import { VehiclesTab } from './components/tabs/VehiclesTab';
 import { WeaponsTab } from './components/tabs/WeaponsTab';
@@ -38,9 +40,11 @@ const PortalRouter: React.FC = () => {
         {activeTab === 'vehicles' && <VehiclesTab />}
         {activeTab === 'weapons' && <WeaponsTab />}
         {activeTab === 'lore' && <LoreTab />}
+        {activeTab === 'tickets' && <TicketsTab />}
         {activeTab === 'staff' && <StaffTab />}
         {activeTab === 'dashboard' && <PlayerDashboard />}
         {activeTab === 'admin' && <AdminPanel />}
+        {activeTab === 'admin-tickets' && <AdminTicketsTab />}
       </main>
       <Footer />
       <AuthModal />

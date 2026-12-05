@@ -13,11 +13,16 @@ import {
   SimulatedMatchSummary,
   StaffConsoleLogsData,
   StaffLogsData,
+  SupportTicket,
+  TicketCategory,
+  TicketPriority,
+  TicketStatus,
   UserRole,
 } from '../types/mcb';
 
 const STORAGE_DB_KEY = 'mcb_portal_db_v5';
 const STORAGE_SESSION_KEY = 'mcb_session_user_id_v5';
+const STORAGE_TICKETS_KEY = 'mcb_tickets_db_v1';
 
 export interface RealA2sApiPayload {
   online: boolean;
@@ -853,6 +858,207 @@ export async function fetchStaffConsoleLogsApi(
     throw new Error(`Falha ao carregar logs do console (HTTP ${response.status}).`);
   }
   return (await response.json()) as StaffConsoleLogsData;
+}
+
+function createInitialTickets(): SupportTicket[] {
+  return [
+    {
+      id: 'MCB-1041',
+      authorId: 'plr-demo-player',
+      authorNickname: 'Sgt_Viana',
+      authorFaction: 'UK — Ucrânia',
+      category: 'Denúncia de Jogador',
+      priority: 'Alta',
+      subject: 'Teamkill proposital na saída da Main Base',
+      reportedPlayer: 'RamboSemRadio',
+      evidenceUrl: 'https://clips.mcb.exemplo/tk-mainbase-01',
+      status: 'Em Atendimento',
+      assignedAdmin: 'Cmd_CarlosM',
+      createdAt: '05/12/2026, 14:18',
+      updatedAt: '05/12/2026, 14:32',
+      messages: [
+        {
+          id: 'tmsg-1',
+          senderNick: 'Sgt_Viana',
+          senderRole: 'player',
+          body: 'O jogador disparou RPG no nosso transporte saindo da Main Base em Orlivka. Tenho o clipe salvo.',
+          sentAt: '05/12/2026, 14:18',
+        },
+        {
+          id: 'tmsg-2',
+          senderNick: 'Cmd_CarlosM',
+          senderRole: 'admin',
+          body: 'Recebido! Já localizamos o log de TK dele na partida e estamos aplicando a punição.',
+          sentAt: '05/12/2026, 14:32',
+        },
+      ],
+    },
+    {
+      id: 'MCB-1042',
+      authorId: 'plr-4',
+      authorNickname: 'Cb_Moraes_BR',
+      authorFaction: 'UK — Ucrânia',
+      category: 'Bug / Problema Técnico',
+      priority: 'Média',
+      subject: 'Blindado Bradley travando na ponte do setor norte',
+      status: 'Aberto',
+      createdAt: '05/12/2026, 15:10',
+      updatedAt: '05/12/2026, 15:10',
+      messages: [
+        {
+          id: 'tmsg-3',
+          senderNick: 'Cb_Moraes_BR',
+          senderRole: 'player',
+          body: 'Ao cruzar a ponte de madeira perto do objetivo Ghost B, a esteira prende no meio do vão.',
+          sentAt: '05/12/2026, 15:10',
+        },
+      ],
+    },
+    {
+      id: 'MCB-1043',
+      authorId: 'plr-8',
+      authorNickname: 'Mercenario_Sul',
+      authorFaction: 'RUS — Rússia',
+      category: 'Dúvida / Suporte Geral',
+      priority: 'Baixa',
+      subject: 'Como registrar nosso clã na Temporada 04?',
+      status: 'Aberto',
+      createdAt: '05/12/2026, 15:45',
+      updatedAt: '05/12/2026, 15:45',
+      messages: [
+        {
+          id: 'tmsg-4',
+          senderNick: 'Mercenario_Sul',
+          senderRole: 'player',
+          body: 'Estamos com 12 operadores ativos no MCB e gostaríamos de cadastrar a tag oficial do esquadrão.',
+          sentAt: '05/12/2026, 15:45',
+        },
+      ],
+    },
+  ];
+}
+
+function readTicketsDb(): SupportTicket[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_TICKETS_KEY);
+    if (!raw) {
+      const seeded = createInitialTickets();
+      localStorage.setItem(STORAGE_TICKETS_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    return JSON.parse(raw) as SupportTicket[];
+  } catch {
+    return createInitialTickets();
+  }
+}
+
+function writeTicketsDb(tickets: SupportTicket[]): void {
+  localStorage.setItem(STORAGE_TICKETS_KEY, JSON.stringify(tickets));
+}
+
+export async function fetchSupportTickets(): Promise<SupportTicket[]> {
+  // TODO: Conectar com API de Tickets / Banco de Dados / Discord Bot
+  await delay(100);
+  return readTicketsDb();
+}
+
+export async function createSupportTicketApi(params: {
+  author: PlayerProfile;
+  category: TicketCategory;
+  priority: TicketPriority;
+  subject: string;
+  description: string;
+  reportedPlayer?: string;
+  evidenceUrl?: string;
+}): Promise<{ ticket: SupportTicket; tickets: SupportTicket[] }> {
+  // TODO: Conectar com API de Tickets (POST /api/tickets)
+  await delay(150);
+  const tickets = readTicketsDb();
+  const nowStr = formatCurrentTimestamp();
+  const nextNumber = 1044 + tickets.length;
+  const newTicket: SupportTicket = {
+    id: `MCB-${nextNumber}`,
+    authorId: params.author.id,
+    authorNickname: params.author.nickname,
+    authorFaction: params.author.faction,
+    category: params.category,
+    priority: params.priority,
+    subject: params.subject.trim(),
+    reportedPlayer: params.reportedPlayer?.trim() || undefined,
+    evidenceUrl: params.evidenceUrl?.trim() || undefined,
+    status: 'Aberto',
+    createdAt: nowStr,
+    updatedAt: nowStr,
+    messages: [
+      {
+        id: `tmsg-${Date.now()}`,
+        senderNick: params.author.nickname,
+        senderRole: params.author.role,
+        body: params.description.trim(),
+        sentAt: nowStr,
+      },
+    ],
+  };
+  const updated = [newTicket, ...tickets];
+  writeTicketsDb(updated);
+  return { ticket: newTicket, tickets: updated };
+}
+
+export async function replySupportTicketApi(params: {
+  ticketId: string;
+  sender: PlayerProfile;
+  body: string;
+}): Promise<SupportTicket[]> {
+  // TODO: Conectar com API de Tickets (POST /api/tickets/:id/messages)
+  await delay(120);
+  const tickets = readTicketsDb();
+  const nowStr = formatCurrentTimestamp();
+  const updated = tickets.map((t) => {
+    if (t.id !== params.ticketId) return t;
+    const nextStatus: TicketStatus =
+      params.sender.role === 'admin' && t.status === 'Aberto' ? 'Em Atendimento' : t.status;
+    return {
+      ...t,
+      status: nextStatus,
+      assignedAdmin:
+        params.sender.role === 'admin' ? t.assignedAdmin || params.sender.nickname : t.assignedAdmin,
+      updatedAt: nowStr,
+      messages: [
+        ...t.messages,
+        {
+          id: `tmsg-${Date.now()}`,
+          senderNick: params.sender.nickname,
+          senderRole: params.sender.role,
+          body: params.body.trim(),
+          sentAt: nowStr,
+        },
+      ],
+    };
+  });
+  writeTicketsDb(updated);
+  return updated;
+}
+
+export async function updateSupportTicketStatusApi(params: {
+  ticketId: string;
+  status: TicketStatus;
+  adminNick: string;
+}): Promise<SupportTicket[]> {
+  // TODO: Conectar com API de Tickets (PATCH /api/tickets/:id)
+  await delay(120);
+  const tickets = readTicketsDb();
+  const nowStr = formatCurrentTimestamp();
+  const updated = tickets.map((t) => {
+    if (t.id !== params.ticketId) return t;
+    return {
+      ...t,
+      status: params.status,
+      assignedAdmin: t.assignedAdmin || params.adminNick,
+      updatedAt: nowStr,
+    };
+  });
+  writeTicketsDb(updated);
+  return updated;
 }
 
 export async function resetSimulationState(): Promise<{

@@ -6,7 +6,9 @@ import {
   Crosshair,
   FileText,
   Home,
+  Inbox,
   LayoutDashboard,
+  LifeBuoy,
   LogIn,
   LogOut,
   MapPin,
@@ -31,6 +33,7 @@ const PUBLIC_NAV_ITEMS: { id: PortalTab; label: string; icon: React.ReactNode; l
   { id: 'vehicles', label: 'Veículos', icon: <Truck className="w-4 h-4" /> },
   { id: 'weapons', label: 'Armas', icon: <Crosshair className="w-4 h-4" /> },
   { id: 'lore', label: 'Lore', icon: <ScrollText className="w-4 h-4" /> },
+  { id: 'tickets', label: 'Tickets', icon: <LifeBuoy className="w-4 h-4" /> },
   { id: 'staff', label: 'Staff Atual', icon: <Users className="w-4 h-4" /> },
 ];
 
@@ -40,12 +43,17 @@ export const TopHeader: React.FC = () => {
     isSyncingA2S,
     refreshServerA2S,
     currentUser,
+    tickets,
     activeTab,
     setActiveTab,
     openAuthModal,
     handleLogout,
     pushToast,
   } = useServer();
+
+  const openTicketsCount = tickets.filter(
+    (t) => t.status === 'Aberto' || t.status === 'Em Atendimento'
+  ).length;
 
   const [copiedIp, setCopiedIp] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -245,18 +253,39 @@ export const TopHeader: React.FC = () => {
               </button>
 
               {currentUser.role === 'admin' && (
-                <button
-                  type="button"
-                  onClick={() => selectNav('admin')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold border transition-all ${
-                    activeTab === 'admin'
-                      ? 'bg-[#EF4444]/25 text-red-200 border-[#EF4444]'
-                      : 'bg-[#141920] text-red-300 border-[#EF4444]/40 hover:bg-[#EF4444]/15'
-                  }`}
-                >
-                  <ShieldAlert className="w-4 h-4 text-[#EF4444]" />
-                  <span className="hidden sm:inline">Admin</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => selectNav('admin-tickets')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold border transition-all ${
+                      activeTab === 'admin-tickets'
+                        ? 'bg-[#F59E0B]/25 text-amber-200 border-[#F59E0B]'
+                        : 'bg-[#141920] text-amber-200 border-[#F59E0B]/40 hover:bg-[#F59E0B]/15'
+                    }`}
+                    title="Fila exclusiva de Tickets Abertos (Somente Admin)"
+                  >
+                    <Inbox className="w-4 h-4 text-[#F59E0B]" />
+                    <span className="hidden sm:inline">Tickets Abertos</span>
+                    {openTicketsCount > 0 && (
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EF4444] text-white font-bold">
+                        {openTicketsCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => selectNav('admin')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold border transition-all ${
+                      activeTab === 'admin'
+                        ? 'bg-[#EF4444]/25 text-red-200 border-[#EF4444]'
+                        : 'bg-[#141920] text-red-300 border-[#EF4444]/40 hover:bg-[#EF4444]/15'
+                    }`}
+                  >
+                    <ShieldAlert className="w-4 h-4 text-[#EF4444]" />
+                    <span className="hidden sm:inline">Admin</span>
+                  </button>
+                </>
               )}
 
               <div className="hidden md:flex flex-col items-end px-2 border-l border-[#232B35]">
