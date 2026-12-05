@@ -791,6 +791,37 @@ export async function fetchStaffLogsApi(staffKey: string, force = false): Promis
   return (await response.json()) as StaffLogsData;
 }
 
+export interface RconActionResult {
+  ok: boolean;
+  connected?: boolean;
+  response?: string;
+  error?: string;
+}
+
+export async function checkRconStatusApi(staffKey: string): Promise<RconActionResult> {
+  const res = await fetch('/api/rcon/status', {
+    cache: 'no-store',
+    headers: { 'x-staff-key': staffKey },
+  });
+  return (await res.json()) as RconActionResult;
+}
+
+export async function rconModerationApi(
+  staffKey: string,
+  action: 'ban' | 'unban' | 'kick',
+  payload: { guid: string; durationSeconds?: number; reason?: string }
+): Promise<RconActionResult> {
+  const res = await fetch(`/api/rcon/${action}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-staff-key': staffKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  return (await res.json()) as RconActionResult;
+}
+
 export async function resetSimulationState(): Promise<{
   db: PersistedPortalDatabase;
   currentUser: PlayerProfile | null;

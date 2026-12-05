@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   banOperatorByAdmin,
+  checkRconStatusApi,
   fetchInitialPortalState,
   fetchLiveKillfeedApi,
   fetchLiveServerA2S,
@@ -8,12 +9,14 @@ import {
   loginAsDemoAccount,
   loginWithCredentials,
   logoutCurrentSession,
+  rconModerationApi,
   registerOperatorAccount,
   resetSimulationState,
   simulateCombatMatch,
   unbanOperatorByAdmin,
   updateActiveServerMap,
 } from '../services/serverApi';
+import type { RconActionResult } from '../services/serverApi';
 import {
   AuditLogEntry,
   LiveKillfeedData,
@@ -47,6 +50,12 @@ interface ServerContextValue {
   unlockStaffLogs: (key: string) => Promise<void>;
   refreshStaffLogs: () => Promise<void>;
   lockStaffLogs: () => void;
+  rconStatus: RconActionResult | null;
+  checkRconStatus: () => Promise<void>;
+  executeRconAction: (
+    action: 'ban' | 'unban' | 'kick',
+    payload: { guid: string; playerName: string; durationSeconds?: number; reason?: string }
+  ) => Promise<RconActionResult>;
   serverStatus: ServerLiveStatus | null;
   players: PlayerProfile[];
   currentUser: PlayerProfile | null;
@@ -91,6 +100,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
   const [staffLogs, setStaffLogs] = useState<StaffLogsData | null>(null);
   const [isSyncingStaff, setIsSyncingStaff] = useState(false);
+  const [rconStatus, setRconStatus] = useState<RconActionResult | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
@@ -175,7 +185,46 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     sessionStorage.removeItem(STAFF_KEY_STORAGE);
     setStaffKey('');
     setStaffLogs(null);
+    setRconStatus(null);
   }, []);
+
+  const checkRconStatus = useCallback(async () => {
+    if (!staffKey) return;
+    try {
+      setRconStatus(await checkRconStatusApi(staffKey));
+    } catch {
+      setRconStatus({ ok: false, connected: false, error: 'Falha ao consultar status RCON.' });
+    }
+  }, [staffKey]);
+
+  const executeRconAction = useCallback(
+    async (
+      action: 'ban' | 'unban' | 'kick',
+      payload: { guid: string; playerName: string; durationSeconds?: number; reason?: string }
+    ): Promise<RconActionResult> => {
+      if (!staffKey) {
+        return { ok: false, error: 'Desbloqueie a chave da staff primeiro.' };
+      }
+      const res = await rconModerationApi(staffKey, action, payload);
+      if (res.ok) {
+        const labels = { ban: 'Banimento RCON enviado', unban: 'Desbanimento RCON enviado', kick: 'Kick RCON enviado' };
+        pushToast({
+          type: action === 'unban' ? 'success' : 'danger',
+          title: `${labels[action]}: ${payload.playerName}`,
+          message: res.response || 'Comando confirmado pelo servidor.',
+        });
+        setStaffLogs(await fetchStaffLogsApi(staffKey, true));
+      } else {
+        pushToast({
+          type: 'warning',
+          title: 'Falha no envio RCON',
+          message: res.error || 'O servidor não respondeu na porta RCON.',
+        });
+      }
+      return res;
+    },
+    [staffKey, pushToast]
+  );
 
   const unlockStaffLogs = useCallback(async (key: string) => {
     const data = await fetchStaffLogsApi(key.trim(), true);
@@ -438,6 +487,9 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         unlockStaffLogs,
         refreshStaffLogs,
         lockStaffLogs,
+        rconStatus,
+        checkRconStatus,
+        executeRconAction,
         serverStatus,
         players,
         currentUser,

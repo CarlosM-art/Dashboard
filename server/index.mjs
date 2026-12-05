@@ -4,6 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getLiveMcbServerStatus } from './a2sQuery.mjs';
 import { getLiveKillfeed, getStaffLogs, checkStaffKey } from './killfeedService.mjs';
+import {
+  testRconConnection,
+  rconBanPlayer,
+  rconUnbanPlayer,
+  rconKickPlayer,
+} from './rconClient.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -79,6 +85,46 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(500, headers);
       res.end(JSON.stringify({ error: String(err) }));
     }
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/rcon/')) {
+    const raw = req.headers['x-staff-key'];
+    const provided = Array.isArray(raw) ? raw[0] : raw;
+    const check = checkStaffKey(provided);
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+    if (check !== 'ok') {
+      res.writeHead(check === 'unconfigured' ? 503 : 401, headers);
+      res.end(JSON.stringify({ ok: false, error: 'Acesso negado.' }));
+      return;
+    }
+    if (url.pathname === '/api/rcon/status') {
+      res.writeHead(200, headers);
+      res.end(JSON.stringify(await testRconConnection()));
+      return;
+    }
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    let body = {};
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    } catch {
+      body = {};
+    }
+    let result = { ok: false, error: 'Rota RCON inválida.' };
+    if (url.pathname === '/api/rcon/ban') {
+      result = await rconBanPlayer({
+        guid: String(body.guid || ''),
+        durationSeconds: Number(body.durationSeconds || 0),
+        reason: String(body.reason || ''),
+      });
+    } else if (url.pathname === '/api/rcon/unban') {
+      result = await rconUnbanPlayer({ guid: String(body.guid || '') });
+    } else if (url.pathname === '/api/rcon/kick') {
+      result = await rconKickPlayer({ guid: String(body.guid || '') });
+    }
+    res.writeHead(result.ok ? 200 : 502, headers);
+    res.end(JSON.stringify(result));
     return;
   }
 

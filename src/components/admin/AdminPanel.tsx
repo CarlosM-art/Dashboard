@@ -1,36 +1,70 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   Check,
   ClipboardList,
   Copy,
-  Eye,
   Filter,
   MapPin,
+  Radio,
   RefreshCw,
   Search,
   ShieldAlert,
+  Unlock,
+  UserX,
   Users,
+  X,
 } from 'lucide-react';
 import { useServer } from '../../context/ServerContext';
 import { calculateKdRatio } from '../../data/progressionData';
-import { PlayerStatus } from '../../types/mcb';
+import { OfficialServerPlayer, PlayerStatus } from '../../types/mcb';
 import { StaffLogsGate } from '../staff/StaffLogsGate';
+
+const BAN_REASONS = [
+  'Uso de Cheats / Hack',
+  'Teamkill Intencional (TK)',
+  'Anti-RP / Quebra de Regras',
+  'Toxicidade / Desrespeito',
+  'Exploit / Ataque a Main Base',
+];
+
+const BAN_DURATIONS: { label: string; seconds: number }[] = [
+  { label: '1 hora', seconds: 3600 },
+  { label: '24 horas', seconds: 86400 },
+  { label: '7 dias', seconds: 604800 },
+  { label: '30 dias', seconds: 2592000 },
+  { label: 'Permanente', seconds: 0 },
+];
 
 export const AdminPanel: React.FC = () => {
   const {
     currentUser,
     serverStatus,
     staffLogs,
+    staffUnlocked,
     isSyncingStaff,
     refreshStaffLogs,
     lockStaffLogs,
+    rconStatus,
+    checkRconStatus,
+    executeRconAction,
     pushToast,
   } = useServer();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | PlayerStatus>('all');
   const [copiedGuidKey, setCopiedGuidKey] = useState<string | null>(null);
+  const [banTarget, setBanTarget] = useState<OfficialServerPlayer | null>(null);
+  const [banReason, setBanReason] = useState(BAN_REASONS[0]);
+  const [customReason, setCustomReason] = useState('');
+  const [banDurationSecs, setBanDurationSecs] = useState<number>(86400);
+  const [busyGuid, setBusyGuid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (staffUnlocked) {
+      checkRconStatus();
+    }
+  }, [staffUnlocked, checkRconStatus]);
 
   const officialPlayers = staffLogs?.officialPlayers ?? [];
   const officialBans = staffLogs?.officialBans ?? [];
@@ -62,7 +96,7 @@ export const AdminPanel: React.FC = () => {
           </h2>
           <p className="text-sm text-slate-400 mt-2">
             Faça login utilizando uma conta com permissão de Administrador para acessar a gestão de
-            jogadores, banimentos oficiais e histórico de moderação.
+            jogadores, banimentos oficiais e comandos RCON.
           </p>
         </div>
       </div>
@@ -88,12 +122,49 @@ export const AdminPanel: React.FC = () => {
       document.body.removeChild(input);
     }
     setCopiedGuidKey(key);
-    pushToast({
-      type: 'info',
-      title: 'GUID Copiado',
-      message: guid,
-    });
+    pushToast({ type: 'info', title: 'GUID Copiado', message: guid });
     setTimeout(() => setCopiedGuidKey(null), 1800);
+  };
+
+  const handleConfirmBan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!banTarget?.guid) return;
+    setBusyGuid(banTarget.guid);
+    try {
+      const finalReason = customReason.trim() || banReason;
+      const res = await executeRconAction('ban', {
+        guid: banTarget.guid,
+        playerName: banTarget.nickname,
+        durationSeconds: banDurationSecs,
+        reason: finalReason,
+      });
+      if (res.ok) {
+        setBanTarget(null);
+        setCustomReason('');
+      }
+    } finally {
+      setBusyGuid(null);
+    }
+  };
+
+  const handleQuickKick = async (player: OfficialServerPlayer) => {
+    if (!player.guid) return;
+    setBusyGuid(player.guid);
+    try {
+      await executeRconAction('kick', { guid: player.guid, playerName: player.nickname });
+    } finally {
+      setBusyGuid(null);
+    }
+  };
+
+  const handleQuickUnban = async (player: OfficialServerPlayer) => {
+    if (!player.guid) return;
+    setBusyGuid(player.guid);
+    try {
+      await executeRconAction('unban', { guid: player.guid, playerName: player.nickname });
+    } finally {
+      setBusyGuid(null);
+    }
   };
 
   return (
@@ -102,32 +173,31 @@ export const AdminPanel: React.FC = () => {
       <div className="hud-card hud-corners rounded-lg p-6 border-[#EF4444]/40 bg-gradient-to-r from-[#141920] to-[#231417]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-widest text-[#EF4444] flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4" /> CENTRAL ADMINISTRATIVA OFICIAL MCB
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#06B6D4]/15 border border-[#06B6D4]/40 text-[#06B6D4]">
-                <Eye className="w-3 h-3" /> SOMENTE LEITURA (RAZEHOST INTACTA)
-              </span>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-[#EF4444] flex flex-wrap items-center gap-2">
+              <ShieldAlert className="w-4 h-4" /> CENTRAL ADMINISTRATIVA OFICIAL MCB // RCON &amp; AUDITORIA
             </div>
             <h1 className="font-display font-bold text-3xl text-white mt-1">
-              GESTÃO DE JOGADORES &amp; BANIDOS OFICIAIS
+              GESTÃO DE JOGADORES, BANIDOS &amp; RCON
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1">
               Operando como <strong className="text-[#F59E0B]">{currentUser.nickname}</strong>.
-              Dados lidos em tempo real de <code className="font-mono text-xs">ServerAdminTools</code>{' '}
-              e <code className="font-mono text-xs">CGG_AdminTools</code> sem modificar nenhum arquivo
-              do servidor.
+              Leitura em tempo real da RazeHost (sem editar arquivos) + comandos diretos via
+              BattlEye RCON.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={refreshStaffLogs}
+              onClick={() => {
+                refreshStaffLogs();
+                checkRconStatus();
+              }}
               disabled={isSyncingStaff}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-[#4B6B43] hover:bg-[#5B8052] disabled:opacity-60 text-white text-xs font-semibold border border-[#5B8052]"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncingStaff ? 'animate-spin' : ''}`} />
-              Atualizar Dados Reais
+              Atualizar Dados &amp; RCON
             </button>
             <button
               type="button"
@@ -141,6 +211,49 @@ export const AdminPanel: React.FC = () => {
       </div>
 
       <StaffLogsGate>
+        {/* STATUS DO RCON EM TEMPO REAL */}
+        <div
+          className={`hud-card rounded-lg p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            rconStatus?.connected
+              ? 'border-emerald-500/50 bg-emerald-500/5'
+              : 'border-[#F59E0B]/50 bg-[#F59E0B]/5'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <Radio
+              className={`w-5 h-5 shrink-0 mt-0.5 ${
+                rconStatus?.connected ? 'text-emerald-400' : 'text-[#F59E0B]'
+              }`}
+            />
+            <div className="text-xs sm:text-sm">
+              <div className="font-mono font-bold uppercase">
+                {rconStatus?.connected ? (
+                  <span className="text-emerald-400">
+                    BattlEye RCON Conectado (45.146.81.11:27050)
+                  </span>
+                ) : (
+                  <span className="text-[#F59E0B]">
+                    BattlEye RCON Desativado no Servidor (Aguardando Configuração)
+                  </span>
+                )}
+              </div>
+              <p className="text-slate-300 text-xs mt-0.5">
+                {rconStatus?.connected
+                  ? 'Botões de Kick, Banir e Desbanir estão operacionais em tempo real via UDP RCON.'
+                  : 'O log do servidor informou "[RCON] Init failed" porque rcon.address está com o IP externo. Quando você mesmo alterar para "address": "0.0.0.0" no config.json da RazeHost e reiniciar o servidor, os botões RCON ativam automaticamente.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={checkRconStatus}
+            className="px-3 py-1.5 rounded bg-[#0B0E11] hover:bg-[#1A212B] border border-[#232B35] font-mono text-xs text-slate-200 shrink-0"
+          >
+            Testar RCON
+          </button>
+        </div>
+
         {/* KPIs REAIS DO SERVIDOR */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 font-mono">
           <div className="hud-card rounded-lg p-4">
@@ -175,7 +288,7 @@ export const AdminPanel: React.FC = () => {
                 <Users className="w-4 h-4" /> Lista Oficial do Servidor (Online + Sessão + Banidos)
               </div>
               <h2 className="font-display font-bold text-2xl text-white">
-                BANCO OFICIAL DE OPERADORES &amp; BANIMENTOS
+                BANCO OFICIAL DE OPERADORES &amp; MODERAÇÃO RCON
               </h2>
             </div>
 
@@ -226,15 +339,16 @@ export const AdminPanel: React.FC = () => {
                 <tr className="bg-[#0B0E11] border-b border-[#232B35] font-mono text-[11px] uppercase tracking-wider text-slate-400">
                   <th className="py-3.5 px-4">Jogador &amp; Equipe</th>
                   <th className="py-3.5 px-4">Bohemia GUID</th>
-                  <th className="py-3.5 px-4">K/D Sessão</th>
+                  <th className="py-3.5 px-4">K/D</th>
                   <th className="py-3.5 px-4">TKs</th>
-                  <th className="py-3.5 px-4">Status Oficial &amp; Banimento</th>
+                  <th className="py-3.5 px-4">Status Oficial</th>
+                  <th className="py-3.5 px-4 text-right">Ações RCON</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#232B35] text-sm">
                 {filteredPlayers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400 text-xs font-mono">
+                    <td colSpan={6} className="py-8 text-center text-slate-400 text-xs font-mono">
                       Nenhum jogador encontrado para o filtro selecionado.
                     </td>
                   </tr>
@@ -242,6 +356,7 @@ export const AdminPanel: React.FC = () => {
                   filteredPlayers.map((player, idx) => {
                     const kd = calculateKdRatio(player.kills, player.deaths);
                     const rowKey = `${player.guid || player.nickname}-${idx}`;
+                    const isBusy = Boolean(player.guid && busyGuid === player.guid);
 
                     return (
                       <tr
@@ -297,7 +412,7 @@ export const AdminPanel: React.FC = () => {
 
                         <td className="py-3 px-4 font-mono text-xs">
                           <span className="text-[#06B6D4] font-semibold">{kd}</span>
-                          <span className="text-slate-500 ml-1.5">
+                          <span className="text-slate-500 ml-1">
                             ({player.kills}/{player.deaths})
                           </span>
                         </td>
@@ -305,7 +420,7 @@ export const AdminPanel: React.FC = () => {
                         <td className="py-3 px-4 font-mono text-xs">
                           {player.teamkills > 0 ? (
                             <span className="px-2 py-0.5 rounded bg-[#EF4444]/20 text-red-300 border border-[#EF4444]/40 font-bold">
-                              {player.teamkills} TK
+                              {player.teamkills}
                             </span>
                           ) : (
                             <span className="text-slate-500">0</span>
@@ -322,15 +437,15 @@ export const AdminPanel: React.FC = () => {
                           {player.status === 'offline' && (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-slate-700/30 border border-slate-600/40 text-slate-300 font-mono text-xs">
                               <span className="w-2 h-2 rounded-full bg-slate-500" />
-                              Offline (Sessão)
+                              Offline
                             </span>
                           )}
                           {player.status === 'banned' && player.ban && (
-                            <div className="space-y-1 max-w-md">
+                            <div className="space-y-1 max-w-sm">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EF4444]/20 border border-[#EF4444]/60 text-red-300 font-mono text-xs font-semibold">
                                   <Ban className="w-3 h-3" />
-                                  Banido ({player.ban.duration})
+                                  {player.ban.duration}
                                 </span>
                                 <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#0B0E11] border border-[#232B35] text-[#F59E0B]">
                                   {player.ban.source}
@@ -339,9 +454,55 @@ export const AdminPanel: React.FC = () => {
                                   por <strong className="text-slate-200">{player.ban.bannedBy}</strong>
                                 </span>
                               </div>
-                              <div className="text-[11px] text-red-200/80 line-clamp-2">
+                              <div className="text-[11px] text-red-200/80 line-clamp-1">
                                 {player.ban.reason}
                               </div>
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 text-right">
+                          {!player.guid ? (
+                            <span className="font-mono text-[10px] text-slate-500">Sem GUID</span>
+                          ) : player.status === 'banned' ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleQuickUnban(player)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/60 text-emerald-200 text-xs font-semibold transition-colors disabled:opacity-50"
+                            >
+                              <Unlock className="w-3.5 h-3.5" />
+                              Desbanir
+                            </button>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5">
+                              {player.status === 'online' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleQuickKick(player)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#F59E0B]/15 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/60 text-amber-200 text-xs font-semibold transition-colors disabled:opacity-50"
+                                  title="Expulsar jogador da partida via RCON"
+                                >
+                                  <UserX className="w-3.5 h-3.5" />
+                                  Kick
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setBanTarget(player);
+                                  setBanReason(BAN_REASONS[0]);
+                                  setCustomReason('');
+                                  setBanDurationSecs(86400);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#EF4444]/20 hover:bg-[#EF4444] border border-[#EF4444]/70 text-red-200 hover:text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                                title="Banir jogador via RCON"
+                              >
+                                <Ban className="w-3.5 h-3.5" />
+                                Banir
+                              </button>
                             </div>
                           )}
                         </td>
@@ -410,6 +571,110 @@ export const AdminPanel: React.FC = () => {
           </div>
         </section>
       </StaffLogsGate>
+
+      {/* MODAL DE BANIMENTO REAL VIA RCON */}
+      {banTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="hud-card rounded-lg w-full max-w-md border-[#EF4444] shadow-2xl overflow-hidden">
+            <div className="bg-[#241215] px-5 py-4 border-b border-[#EF4444]/40 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Ban className="w-5 h-5 text-[#EF4444]" />
+                <h3 className="font-display font-bold text-lg text-white">
+                  BANIR JOGADOR VIA RCON
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBanTarget(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmBan} className="p-5 space-y-4">
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-3 text-xs space-y-1">
+                <div>
+                  <span className="text-slate-400">Jogador:</span>{' '}
+                  <strong className="font-mono text-white text-sm">{banTarget.nickname}</strong>
+                </div>
+                <div className="font-mono text-[11px] text-[#06B6D4] break-all">
+                  GUID: {banTarget.guid}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase text-slate-300 mb-1.5">
+                  Motivo Padrão
+                </label>
+                <select
+                  value={banReason}
+                  onChange={(e) => setBanReason(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#EF4444] focus:outline-none text-sm text-white"
+                >
+                  {BAN_REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase text-slate-300 mb-1.5">
+                  Motivo Personalizado (Opcional)
+                </label>
+                <input
+                  type="text"
+                  value={customReason}
+                  onChange={(e) => setCustomReason(e.target.value)}
+                  placeholder="Se preencher, substitui o motivo padrão acima"
+                  className="w-full px-3 py-2 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#EF4444] focus:outline-none text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase text-slate-300 mb-1.5">
+                  Duração do Banimento
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {BAN_DURATIONS.map((d) => (
+                    <button
+                      key={d.label}
+                      type="button"
+                      onClick={() => setBanDurationSecs(d.seconds)}
+                      className={`py-2 px-2.5 rounded border font-mono text-xs transition-colors ${
+                        banDurationSecs === d.seconds
+                          ? 'bg-[#EF4444]/25 border-[#EF4444] text-white font-semibold'
+                          : 'bg-[#0B0E11] border-[#232B35] text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setBanTarget(null)}
+                  className="px-4 py-2 rounded bg-[#141920] border border-[#232B35] text-xs font-semibold text-slate-300 hover:text-white"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyGuid === banTarget.guid}
+                  className="px-4 py-2 rounded bg-[#EF4444] hover:bg-red-600 disabled:opacity-60 text-xs font-semibold text-white shadow"
+                >
+                  {busyGuid === banTarget.guid ? 'Enviando RCON...' : 'Confirmar Banimento RCON'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -4,10 +4,19 @@ import react from '@vitejs/plugin-react';
 import { getLiveMcbServerStatus } from './server/a2sQuery.mjs';
 // @ts-expect-error modulo ESM Node para Killfeed RazeHost
 import { getLiveKillfeed, getStaffLogs, checkStaffKey } from './server/killfeedService.mjs';
+// @ts-expect-error modulo ESM Node para BattlEye RCON
+import {
+  testRconConnection,
+  rconBanPlayer,
+  rconUnbanPlayer,
+  rconKickPlayer,
+} from './server/rconClient.mjs';
 
 interface MiddlewareReq {
   url?: string;
+  method?: string;
   headers: Record<string, string | string[] | undefined>;
+  on: (event: string, cb: (chunk?: Buffer) => void) => void;
 }
 interface MiddlewareRes {
   statusCode: number;
@@ -23,6 +32,37 @@ function sendJson(res: MiddlewareRes, status: number, body: unknown) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
+}
+
+function readJsonBody(req: MiddlewareReq): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => {
+      if (c) chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+      } catch {
+        resolve({});
+      }
+    });
+  });
+}
+
+function requireStaffAuth(req: MiddlewareReq, res: MiddlewareRes): boolean {
+  const raw = req.headers['x-staff-key'];
+  const provided = Array.isArray(raw) ? raw[0] : raw;
+  const check = checkStaffKey(provided);
+  if (check === 'unconfigured') {
+    sendJson(res, 503, { ok: false, error: 'STAFF_API_KEY não configurada no servidor.' });
+    return false;
+  }
+  if (check !== 'ok') {
+    sendJson(res, 401, { ok: false, error: 'Chave da staff inválida.' });
+    return false;
+  }
+  return true;
 }
 
 function mcbLiveTelemetryPlugin(): Plugin {
@@ -45,23 +85,47 @@ function mcbLiveTelemetryPlugin(): Plugin {
       }
     });
 
-    // Somente staff: chat, GUIDs e histórico de conexões
     middlewares.use('/api/staff-logs', async (req, res) => {
-      const raw = req.headers['x-staff-key'];
-      const provided = Array.isArray(raw) ? raw[0] : raw;
-      const check = checkStaffKey(provided);
-      if (check === 'unconfigured') {
-        return sendJson(res, 503, { error: 'STAFF_API_KEY não configurada no servidor.' });
-      }
-      if (check !== 'ok') {
-        return sendJson(res, 401, { error: 'Chave da staff inválida.' });
-      }
+      if (!requireStaffAuth(req, res)) return;
       try {
         const force = Boolean(req.url && req.url.includes('force=1'));
         sendJson(res, 200, await getStaffLogs(force));
       } catch (err) {
         sendJson(res, 500, { error: String(err) });
       }
+    });
+
+    middlewares.use('/api/rcon/status', async (req, res) => {
+      if (!requireStaffAuth(req, res)) return;
+      sendJson(res, 200, await testRconConnection());
+    });
+
+    middlewares.use('/api/rcon/ban', async (req, res) => {
+      if (!requireStaffAuth(req, res)) return;
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST.' });
+      const body = await readJsonBody(req);
+      const result = await rconBanPlayer({
+        guid: String(body.guid || ''),
+        durationSeconds: Number(body.durationSeconds || 0),
+        reason: String(body.reason || ''),
+      });
+      sendJson(res, result.ok ? 200 : 502, result);
+    });
+
+    middlewares.use('/api/rcon/unban', async (req, res) => {
+      if (!requireStaffAuth(req, res)) return;
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST.' });
+      const body = await readJsonBody(req);
+      const result = await rconUnbanPlayer({ guid: String(body.guid || '') });
+      sendJson(res, result.ok ? 200 : 502, result);
+    });
+
+    middlewares.use('/api/rcon/kick', async (req, res) => {
+      if (!requireStaffAuth(req, res)) return;
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST.' });
+      const body = await readJsonBody(req);
+      const result = await rconKickPlayer({ guid: String(body.guid || '') });
+      sendJson(res, result.ok ? 200 : 502, result);
     });
   };
 
