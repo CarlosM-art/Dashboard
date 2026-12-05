@@ -44,6 +44,7 @@ const delay = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 function formatCurrentTimestamp(): string {
   const now = new Date();
   return now.toLocaleString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -755,7 +756,7 @@ export async function fetchLiveServerA2S(force = false): Promise<ServerLiveStatu
       pingMs: payload.pingMs,
       serverVersion: payload.version,
       isLiveA2S: true,
-      lastSyncedAt: new Date().toLocaleTimeString('pt-BR'),
+      lastSyncedAt: new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
     };
 
     db.serverStatus = updatedStatus;

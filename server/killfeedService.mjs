@@ -47,6 +47,16 @@ const CHAT_CHANNELS = {
   Local: { code: 'LOCAL', label: 'Local' },
 };
 
+function utcTimeToBrasilia(utcTimeStr) {
+  if (!utcTimeStr) return utcTimeStr;
+  const parts = utcTimeStr.split(':');
+  if (parts.length !== 3) return utcTimeStr;
+  const utcHour = parseInt(parts[0], 10);
+  if (Number.isNaN(utcHour)) return utcTimeStr;
+  const brtHour = (utcHour - 3 + 24) % 24;
+  return `${String(brtHour).padStart(2, '0')}:${parts[1]}:${parts[2]}`;
+}
+
 function normalizeFaction(rawFaction) {
   const code = (rawFaction || '').toUpperCase();
   if (
@@ -199,7 +209,8 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
 
       const joinMatch = line.match(SAT_JOIN_REGEX);
       if (joinMatch) {
-        const [, timeStr, rawName, bohemiaGuid] = joinMatch;
+        const [, rawTimeStr, rawName, bohemiaGuid] = joinMatch;
+        const timeStr = utcTimeToBrasilia(rawTimeStr);
         const playerName = rawName.trim();
         const idInfo = upsertIdentity({ name: playerName, bohemiaGuid });
         connSeq += 1;
@@ -225,7 +236,8 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
 
       const discMatch = line.match(BE_DISCONNECT_REGEX);
       if (discMatch) {
-        const [, timeStr, beSlot, rawName] = discMatch;
+        const [, rawTimeStr, beSlot, rawName] = discMatch;
+        const timeStr = utcTimeToBrasilia(rawTimeStr);
         const playerName = rawName.trim();
         const idInfo =
           identityByBeSlot.get(beSlot) ||
@@ -262,7 +274,8 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
     if (line.includes('[ChatMonitor][Log]')) {
       const chatMatch = line.match(CHAT_LOG_REGEX);
       if (chatMatch) {
-        const [, timeStr, senderId, name, uid, chanRaw, msg] = chatMatch;
+        const [, rawTimeStr, senderId, name, uid, chanRaw, msg] = chatMatch;
+        const timeStr = utcTimeToBrasilia(rawTimeStr);
         const channel = CHAT_CHANNELS[chanRaw] || { code: 'OTHER', label: chanRaw || 'Outro' };
         chatRaw.push({
           time: timeStr,
@@ -293,7 +306,7 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
     if (pvpMatch) {
       const [
         ,
-        timeStr,
+        rawTimeStr,
         rawKind,
         victimName,
         victimUuid,
@@ -305,6 +318,7 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
         damageRaw,
         hitZoneRaw,
       ] = pvpMatch;
+      const timeStr = utcTimeToBrasilia(rawTimeStr);
 
       const victimFaction = normalizeFaction(victimFactionRaw);
       const killerFaction = normalizeFaction(killerFactionRaw);
@@ -369,8 +383,9 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
 
     const envMatch = line.match(ENV_REGEX);
     if (envMatch) {
-      const [, timeStr, , victimName, victimUuid, victimFactionRaw, damageRaw, hitZoneRaw] =
+      const [, rawTimeStr, , victimName, victimUuid, victimFactionRaw, damageRaw, hitZoneRaw] =
         envMatch;
+      const timeStr = utcTimeToBrasilia(rawTimeStr);
       const victimFaction = normalizeFaction(victimFactionRaw);
       const victimRec = ensurePlayer(victimUuid, victimName.trim(), victimFaction);
       victimRec.deaths += 1;
