@@ -1,9 +1,107 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, CheckCircle2, Circle, Clock, Keyboard, Lightbulb } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Crown,
+  Flame,
+  Keyboard,
+  Lightbulb,
+  Shield,
+  TrendingUp,
+} from 'lucide-react';
 import { TUTORIALS_DATA } from '../../data/portalContent';
 import { TutorialStep } from '../../types/mcb';
 
 const COMPLETED_TUTORIALS_KEY = 'mcb_completed_tutorials_v1';
+
+const ULTRA_HARDCORE_XP_TIPS = [
+  {
+    code: '00',
+    highlight: true,
+    text: 'AQUI SUA PATENTE DURA ATÉ 1 MÊS, ENTÃO LEIA COM ATENÇÃO.',
+  },
+  {
+    code: '01',
+    text: 'CUMPRIR OBJETIVOS DE ATAQUE (O LÍDER DE GRUPO MARCA O OBJETIVO NO MAPA E TODOS DO GRUPO QUE CAPTURAREM GANHAM O DOBRO DE PONTOS).',
+  },
+  {
+    code: '02',
+    text: 'ELIMINAR INIMIGOS E DESTRUIR VEÍCULOS.',
+  },
+  {
+    code: '03',
+    text: 'TRANSPORTE DE TROPAS: SAIR COM O VEÍCULO LOTADO DÁ MAIS PONTOS, NO CASO DE PILOTOS CASO AS TROPAS SEJAM DEIXADAS PRÓXIMO AO OBJETIVO E SOBREVIVAM, O PILOTO GANHA O TRIPLO DE PONTOS.',
+  },
+  {
+    code: '04',
+    text: 'MÉDICO DE COMBATE: CURAR ALIADOS DÁ XP, MAS NÃO ESPERE VIRAR GENERAL EM UMA HORA DE JOGATINA.',
+  },
+];
+
+const ULTRA_HARDCORE_GENERAL_TIPS = [
+  {
+    code: '01',
+    text: 'Chegou agora como um "zé ruela" sem miras longas, silenciadores ou visão noturna? Cumpra objetivo juntos dos seus parceiros, se necessário saqueie cadáveres e a noite se abrigue, armas são abundantes no campo de batalha, acessórios nem sempre.',
+  },
+  {
+    code: '02',
+    text: 'Use rádio, binóculos e mapa SEMPRE. A punição por TK é alta, então tenha certeza antes de atirar.',
+  },
+  {
+    code: '03',
+    text: 'Comunique-se com sua equipe, tanto no rádio quanto através de marcações de mapa.',
+  },
+  {
+    code: '04',
+    text: 'Leia as regras do servidor, isso vai te poupar muito tempo in-game.',
+  },
+  {
+    code: '05',
+    text: 'LOADOUTS pesados vão consumir mais STAMINA, pense bem antes de se equipar.',
+  },
+  {
+    code: '06',
+    text: 'Evite ficar sozinho: trabalhe em equipe, aqui um ferimento pode ser fatal, tenha certeza que vai ter apoio em seus avanços.',
+  },
+  {
+    code: '07',
+    text: 'Conheça os arsenais, jogue em ambos os times, conheça os uniformes e veículos, isso vai te fazer errar menos na batalha.',
+  },
+  {
+    code: '08',
+    text: 'Pilotos: usem e abusem dos seus gunners, peçam ajuda de navegadores e planejem seu vôo antes de decolar, o campo de batalha é hostil e perder seu veículo que custa XP pode ser bem ruim!',
+  },
+  {
+    code: '09',
+    text: 'Motoristas: vocês ganham XP por transportar tropas, assim como os pilotos, evite sair de carro sozinho.',
+  },
+  {
+    code: '10',
+    text: 'Supressão na guerra é tão essencial quanto as pernas para andar, se você está avançando em direção ao inimigo, use o máximo de supressão possível.',
+  },
+];
+
+const ULTRA_HARDCORE_COMMANDER_TIPS = [
+  {
+    code: '01',
+    text: 'Vocês podem usar BOTs (alojamento) para levar suprimentos, realizar apoio de morteiros e até mesmo atacar bases! Se os players estão em falta (ou dormindo no rádio).',
+  },
+  {
+    code: '02',
+    text: 'Usem marcações de mapa e rádio de costas para maior alcance, coordene ataques usando a comunicação com veículos de ataque também, lembre-se, isso é uma GUERRA.',
+  },
+  {
+    code: '03',
+    text: 'Caminhões de comando aumentam o sinal, lembre disso quando a situação for crítica.',
+  },
+  {
+    code: '04',
+    text: 'Use fogo de morteiros, são letais e fazem muita diferença no campo de batalha.',
+  },
+];
 
 export const TutorialsTab: React.FC = () => {
   const [stageFilter, setStageFilter] = useState<'Todos' | TutorialStep['stage']>('Todos');
@@ -71,8 +169,104 @@ export const TutorialsTab: React.FC = () => {
         </div>
       </div>
 
+      {/* GUIA OFICIAL — MODO ULTRA HARDCORE */}
+      <section className="space-y-6">
+        <div className="hud-card hud-corners rounded-lg p-6 border-[#EF4444]/50 bg-gradient-to-r from-[#141920] via-[#1C1518] to-[#141920]">
+          <div className="flex items-start gap-3">
+            <Flame className="w-6 h-6 text-[#EF4444] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-mono text-xs uppercase tracking-widest text-[#F59E0B]">
+                MANUAL OFICIAL DE CAMPO // MODO ULTRA HARDCORE
+              </div>
+              <h2 className="font-display font-bold text-2xl sm:text-3xl text-white">
+                SENHORES(AS), BEM-VINDOS AO MODO ULTRA HARDCORE!
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Vamos dar umas dicas pra vocês de como jogar no servidor, subir de patente e
+                sobreviver na linha de frente.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* COMO GANHAR XP */}
+        <div className="hud-card rounded-lg p-6 border-[#F59E0B]/40 space-y-4">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#F59E0B]">
+            <TrendingUp className="w-4 h-4" /> DICAS — COMO GANHAR XP
+          </div>
+          <div className="space-y-2.5">
+            {ULTRA_HARDCORE_XP_TIPS.map((tip) => (
+              <div
+                key={tip.code}
+                className={`flex items-start gap-3 rounded p-3.5 border text-xs sm:text-sm ${
+                  tip.highlight
+                    ? 'bg-[#EF4444]/15 border-[#EF4444]/60 text-red-100 font-semibold'
+                    : 'bg-[#0B0E11]/80 border-[#232B35] text-slate-200'
+                }`}
+              >
+                <span
+                  className={`font-mono font-bold shrink-0 px-2 py-0.5 rounded text-xs ${
+                    tip.highlight
+                      ? 'bg-[#EF4444] text-white'
+                      : 'bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40'
+                  }`}
+                >
+                  {tip.code}
+                </span>
+                <span className="leading-relaxed flex items-start gap-2">
+                  {tip.highlight && (
+                    <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+                  )}
+                  {tip.text}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* DICAS DE COMBATE & SOBREVIVÊNCIA (01 a 10) */}
+        <div className="hud-card rounded-lg p-6 border-[#06B6D4]/40 space-y-4">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#06B6D4]">
+            <Shield className="w-4 h-4" /> DICAS ESSENCIAIS NO CAMPO DE BATALHA
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {ULTRA_HARDCORE_GENERAL_TIPS.map((tip) => (
+              <div
+                key={tip.code}
+                className="flex items-start gap-3 rounded p-3.5 bg-[#0B0E11]/80 border border-[#232B35] text-xs sm:text-sm text-slate-200"
+              >
+                <span className="font-mono font-bold shrink-0 px-2 py-0.5 rounded text-xs bg-[#06B6D4]/15 text-[#06B6D4] border border-[#06B6D4]/40">
+                  {tip.code}
+                </span>
+                <span className="leading-relaxed">{tip.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* DICAS PARA COMANDANTES (01 a 04) */}
+        <div className="hud-card rounded-lg p-6 border-[#4B6B43]/60 space-y-4">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-emerald-300">
+            <Crown className="w-4 h-4 text-[#F59E0B]" /> DICAS PARA COMANDANTES
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {ULTRA_HARDCORE_COMMANDER_TIPS.map((tip) => (
+              <div
+                key={tip.code}
+                className="flex items-start gap-3 rounded p-3.5 bg-[#0B0E11]/80 border border-[#4B6B43]/40 text-xs sm:text-sm text-slate-200"
+              >
+                <span className="font-mono font-bold shrink-0 px-2 py-0.5 rounded text-xs bg-[#4B6B43]/30 text-emerald-200 border border-[#4B6B43]">
+                  {tip.code}
+                </span>
+                <span className="leading-relaxed">{tip.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Filtros por Etapa */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#232B35]">
         {(['Todos', 'Iniciante', 'Tático', 'Avançado'] as const).map((stage) => (
           <button
             key={stage}
@@ -84,7 +278,7 @@ export const TutorialsTab: React.FC = () => {
                 : 'bg-[#141920] text-slate-300 border-[#232B35] hover:border-[#4B6B43]/60'
             }`}
           >
-            {stage === 'Todos' ? 'Todas as Etapas (6)' : `Módulo ${stage}`}
+            {stage === 'Todos' ? `Todas as Etapas (${TUTORIALS_DATA.length})` : `Módulo ${stage}`}
           </button>
         ))}
       </div>
