@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useServer } from '../../context/ServerContext';
-import { TicketCategory, TicketPriority, TicketStatus } from '../../types/mcb';
+import { TicketCategory, TicketStatus } from '../../types/mcb';
 
 const CATEGORIES: TicketCategory[] = [
   'Denúncia de Jogador',
@@ -20,8 +20,6 @@ const CATEGORIES: TicketCategory[] = [
   'Dúvida / Suporte Geral',
   'Recrutamento / Clã',
 ];
-
-const PRIORITIES: TicketPriority[] = ['Baixa', 'Média', 'Alta', 'Urgente'];
 
 const STATUS_STYLE: Record<TicketStatus, string> = {
   Aberto: 'bg-[#F59E0B]/20 text-[#F59E0B] border-[#F59E0B]/60',
@@ -35,7 +33,6 @@ export const TicketsTab: React.FC = () => {
     useServer();
 
   const [category, setCategory] = useState<TicketCategory>('Denúncia de Jogador');
-  const [priority, setPriority] = useState<TicketPriority>('Média');
   const [subject, setSubject] = useState('');
   const [reportedPlayer, setReportedPlayer] = useState('');
   const [evidenceUrl, setEvidenceUrl] = useState('');
@@ -62,7 +59,7 @@ export const TicketsTab: React.FC = () => {
     try {
       const created = await handleCreateTicket({
         category,
-        priority,
+        priority: 'Média',
         subject,
         description,
         reportedPlayer: category === 'Denúncia de Jogador' ? reportedPlayer : undefined,
@@ -137,40 +134,21 @@ export const TicketsTab: React.FC = () => {
             <h2 className="font-display font-bold text-2xl text-white">ABRIR NOVO TICKET</h2>
 
             <form onSubmit={onCreateSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-mono text-[11px] uppercase text-slate-400 mb-1">
-                    Categoria *
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as TicketCategory)}
-                    className="w-full px-3 py-2 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#4B6B43] focus:outline-none text-xs text-white"
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-mono text-[11px] uppercase text-slate-400 mb-1">
-                    Prioridade *
-                  </label>
-                  <select
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value as TicketPriority)}
-                    className="w-full px-3 py-2 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#4B6B43] focus:outline-none text-xs text-white"
-                  >
-                    {PRIORITIES.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-slate-400 mb-1">
+                  Categoria *
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as TicketCategory)}
+                  className="w-full px-3 py-2 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#4B6B43] focus:outline-none text-xs text-white"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -299,8 +277,6 @@ export const TicketsTab: React.FC = () => {
                       <span className="text-[#06B6D4] font-bold">{activeTicket.id}</span>
                       <span className="text-slate-500">•</span>
                       <span className="text-slate-300">{activeTicket.category}</span>
-                      <span className="text-slate-500">•</span>
-                      <span className="text-[#F59E0B]">Prioridade {activeTicket.priority}</span>
                     </div>
                     <h3 className="font-display font-bold text-xl text-white mt-1">
                       {activeTicket.subject}
