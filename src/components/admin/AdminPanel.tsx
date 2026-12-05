@@ -55,7 +55,7 @@ export const AdminPanel: React.FC = () => {
   } = useServer();
 
   const [announceTarget, setAnnounceTarget] = useState<'ALL' | 'UK' | 'RUS'>('ALL');
-  const [announceMode, setAnnounceMode] = useState<'BOTH' | 'POPUP' | 'CHAT'>('BOTH');
+  const [announceMode, setAnnounceMode] = useState<'BOTH' | 'POPUP' | 'CHAT'>('CHAT');
   const [announceMessage, setAnnounceMessage] = useState('');
   const [sendingAnnounce, setSendingAnnounce] = useState(false);
 
@@ -332,9 +332,9 @@ export const AdminPanel: React.FC = () => {
                 <span className="font-mono text-[10px] uppercase text-slate-500 px-2">Exibir:</span>
                 {(
                   [
-                    { id: 'BOTH', label: 'Pop-up + Chat' },
+                    { id: 'CHAT', label: 'Só Chat (Padrão)' },
                     { id: 'POPUP', label: 'Só Pop-up na Tela' },
-                    { id: 'CHAT', label: 'Só Chat' },
+                    { id: 'BOTH', label: 'Pop-up + Chat' },
                   ] as const
                 ).map((m) => (
                   <button

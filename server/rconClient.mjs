@@ -172,21 +172,49 @@ export async function rconKickPlayer({ guid }) {
   return sendRconCommand(`kick ${guid.trim()}`);
 }
 
-export async function rconSendAnnouncement({ target = 'ALL', message }) {
+export async function rconSendAnnouncement({ target = 'ALL', mode = 'CHAT', message }) {
   const cleanTarget = ['ALL', 'UK', 'RUS'].includes(String(target).toUpperCase())
     ? String(target).toUpperCase()
     : 'ALL';
+  const cleanMode = ['CHAT', 'POPUP', 'BOTH'].includes(String(mode).toUpperCase())
+    ? String(mode).toUpperCase()
+    : 'CHAT';
   const cleanMsg = sanitizeText(message, 200);
   if (!cleanMsg) {
     return { ok: false, error: 'Digite uma mensagem para enviar aos jogadores.' };
   }
 
-  // Usa os comandos nativos do mod GM_Tools já ativo no servidor (pop-up + som in-game)
-  if (cleanTarget === 'UK') {
-    return sendRconCommand(`warnfaction US ${cleanMsg}`);
+  const chatText =
+    cleanTarget === 'UK'
+      ? `[UK] ${cleanMsg}`
+      : cleanTarget === 'RUS'
+      ? `[RUS] ${cleanMsg}`
+      : cleanMsg;
+
+  const popupCmd =
+    cleanTarget === 'UK'
+      ? `warnfaction US ${cleanMsg}`
+      : cleanTarget === 'RUS'
+      ? `warnfaction USSR ${cleanMsg}`
+      : `warnall ${cleanMsg}`;
+
+  // Só Chat -> ServerAdminTools "message" (envia "[admin] ..." exclusivamente no chat in-game)
+  if (cleanMode === 'CHAT') {
+    return sendRconCommand(`message ${chatText}`);
   }
-  if (cleanTarget === 'RUS') {
-    return sendRconCommand(`warnfaction USSR ${cleanMsg}`);
+
+  // Só Pop-up -> GM_Tools "warnall" / "warnfaction"
+  if (cleanMode === 'POPUP') {
+    return sendRconCommand(popupCmd);
   }
-  return sendRconCommand(`warnall ${cleanMsg}`);
+
+  // Ambos -> Chat + Pop-up
+  const chatRes = await sendRconCommand(`message ${chatText}`);
+  const popupRes = await sendRconCommand(popupCmd);
+  return {
+    ok: chatRes.ok || popupRes.ok,
+    connected: chatRes.connected || popupRes.connected,
+    response: 'Enviado no Chat e Pop-up in-game.',
+    error: !chatRes.ok && !popupRes.ok ? chatRes.error || popupRes.error : undefined,
+  };
 }
