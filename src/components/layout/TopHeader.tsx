@@ -25,15 +25,15 @@ import { useServer } from '../../context/ServerContext';
 import { PortalTab } from '../../types/mcb';
 
 const PUBLIC_NAV_ITEMS: { id: PortalTab; label: string; icon: React.ReactNode; live?: boolean }[] = [
-  { id: 'home', label: 'Início', icon: <Home className="w-4 h-4" /> },
-  { id: 'killfeed', label: 'Killfeed', icon: <Skull className="w-4 h-4" />, live: true },
-  { id: 'tutorials', label: 'Tutoriais', icon: <BookOpen className="w-4 h-4" /> },
-  { id: 'wiki', label: 'Wiki', icon: <FileText className="w-4 h-4" /> },
-  { id: 'vehicles', label: 'Veículos', icon: <Truck className="w-4 h-4" /> },
-  { id: 'weapons', label: 'Armas', icon: <Crosshair className="w-4 h-4" /> },
-  { id: 'lore', label: 'Lore', icon: <ScrollText className="w-4 h-4" /> },
-  { id: 'tickets', label: 'Tickets', icon: <LifeBuoy className="w-4 h-4" /> },
-  { id: 'staff', label: 'Staff', icon: <Users className="w-4 h-4" /> },
+  { id: 'home', label: 'Início', icon: <Home className="w-3.5 h-3.5" /> },
+  { id: 'killfeed', label: 'Killfeed', icon: <Skull className="w-3.5 h-3.5" />, live: true },
+  { id: 'tutorials', label: 'Tutoriais', icon: <BookOpen className="w-3.5 h-3.5" /> },
+  { id: 'wiki', label: 'Wiki', icon: <FileText className="w-3.5 h-3.5" /> },
+  { id: 'vehicles', label: 'Veículos', icon: <Truck className="w-3.5 h-3.5" /> },
+  { id: 'weapons', label: 'Armas', icon: <Crosshair className="w-3.5 h-3.5" /> },
+  { id: 'lore', label: 'Lore', icon: <ScrollText className="w-3.5 h-3.5" /> },
+  { id: 'tickets', label: 'Tickets', icon: <LifeBuoy className="w-3.5 h-3.5" /> },
+  { id: 'staff', label: 'Staff', icon: <Users className="w-3.5 h-3.5" /> },
 ];
 
 export const TopHeader: React.FC = () => {
@@ -91,7 +91,7 @@ export const TopHeader: React.FC = () => {
     <header className="sticky top-0 z-40 bg-[#0B0E11]/95 backdrop-blur-md border-b border-[#232B35]">
       {/* WIDGET DE STATUS DO SERVIDOR SEMPRE VISÍVEL NO TOPO */}
       <div className="bg-[#10151C] border-b border-[#232B35] text-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="max-w-[1520px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3 sm:gap-5">
             {/* Indicador Real de Servidor Online / Offline */}
             {serverStatus?.isOnline !== false ? (
@@ -181,7 +181,7 @@ export const TopHeader: React.FC = () => {
       </div>
 
       {/* BARRA DE NAVEGAÇÃO PRINCIPAL */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+      <div className="max-w-[1520px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand Logo MCB */}
         <button
           type="button"
@@ -200,14 +200,14 @@ export const TopHeader: React.FC = () => {
             <div className="font-display font-bold text-base tracking-wide leading-tight text-white whitespace-nowrap">
               MODERN CONFLICT BRASIL
             </div>
-            <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400 whitespace-nowrap">
+            <div className="font-mono text-[9px] uppercase tracking-widest text-slate-400 whitespace-nowrap">
               Comando Tático &amp; Operações MilSim
             </div>
           </div>
         </button>
 
         {/* Links Desktop */}
-        <nav className="hidden xl:flex items-center gap-0.5 min-w-0">
+        <nav className="hidden xl:flex items-center gap-1 shrink-0">
           {PUBLIC_NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -215,7 +215,7 @@ export const TopHeader: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => selectNav(item.id)}
-                className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded text-xs 2xl:text-[13px] font-medium whitespace-nowrap transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap transition-all ${
                   isActive
                     ? 'bg-[#4B6B43]/25 text-white border border-[#4B6B43]/70 shadow-sm'
                     : 'text-slate-300 hover:text-white hover:bg-[#141920] border border-transparent'
