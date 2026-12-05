@@ -255,7 +255,7 @@ export const AdminPanel: React.FC = () => {
               <div className="font-mono font-bold uppercase">
                 {rconStatus?.connected ? (
                   <span className="text-emerald-400">
-                    BattlEye RCON Conectado (45.146.81.11:27050)
+                    BattlEye RCON Conectado (45.146.81.11:25577)
                   </span>
                 ) : (
                   <span className="text-[#F59E0B]">
