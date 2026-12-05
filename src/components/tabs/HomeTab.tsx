@@ -65,8 +65,8 @@ export const HomeTab: React.FC = () => {
             </div>
 
             <h1 className="font-display font-bold text-4xl sm:text-6xl leading-[1.05] tracking-wide text-white">
-              COMBATE MODERNO <span className="text-[#F59E0B]">UK VS RUS</span> NA COMUNIDADE
-              BRASILEIRA
+              COMBATE MODERNO <span className="text-[#F59E0B]">UCRÂNIA VS RÚSSIA</span> NA
+              COMUNIDADE BRASILEIRA
             </h1>
 
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
