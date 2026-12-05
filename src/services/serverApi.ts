@@ -10,6 +10,8 @@ import {
   ExternalAuthProfile,
   LiveKillfeedData,
   OAuthProvidersStatus,
+  PlayerGameSyncData,
+  PlayerLinkCodeResponse,
   PlayerProfile,
   ServerLiveStatus,
   SimulatedMatchSummary,
@@ -1144,6 +1146,82 @@ export async function loginWithExternalProvider(profile: ExternalAuthProfile): P
   writeDatabase(db);
   localStorage.setItem(STORAGE_SESSION_KEY, user.id);
   return { user: { ...user }, db, isNewAccount };
+}
+
+export function getPlayerAccountKey(user: PlayerProfile): string {
+  if (user.steamId) return `steam:${user.steamId}`;
+  if (user.discordId) return `discord:${user.discordId}`;
+  return `local:${user.id}`;
+}
+
+export async function requestPlayerLinkCodeApi(
+  user: PlayerProfile
+): Promise<PlayerLinkCodeResponse> {
+  try {
+    const res = await fetch('/api/player/link-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        accountKey: getPlayerAccountKey(user),
+        provider: user.authProvider || 'local',
+        providerId: user.steamId || user.discordId || user.id,
+      }),
+    });
+    return (await res.json()) as PlayerLinkCodeResponse;
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Erro ao gerar código.' };
+  }
+}
+
+export async function syncPlayerWithServerApi(
+  user: PlayerProfile,
+  force = false
+): Promise<PlayerGameSyncData> {
+  try {
+    const res = await fetch('/api/player/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        accountKey: getPlayerAccountKey(user),
+        provider: user.authProvider || 'local',
+        providerId: user.steamId || user.discordId || user.id,
+        steamId: user.steamId,
+        discordId: user.discordId,
+        force,
+      }),
+    });
+    return (await res.json()) as PlayerGameSyncData;
+  } catch (err) {
+    return {
+      ok: false,
+      linked: false,
+      error: err instanceof Error ? err.message : 'Erro ao sincronizar com o servidor.',
+    };
+  }
+}
+
+export function applyGameSyncToPlayer(
+  playerId: string,
+  sync: PlayerGameSyncData
+): { updatedUser: PlayerProfile | null; db: PersistedPortalDatabase } {
+  const db = readDatabase();
+  const user = db.players.find((p) => p.id === playerId) ?? null;
+  if (!user || !sync.linked) {
+    return { updatedUser: user ? { ...user } : null, db };
+  }
+
+  if (sync.inGameNick) user.nickname = sync.inGameNick;
+  if (sync.faction) user.faction = sync.faction;
+  if (sync.inCurrentSession) {
+    if (typeof sync.kills === 'number') user.kills = Math.max(user.kills, sync.kills);
+    if (typeof sync.deaths === 'number') user.deaths = Math.max(user.deaths, sync.deaths);
+    if (sync.status === 'online' || sync.status === 'offline') {
+      user.status = sync.status;
+    }
+  }
+
+  writeDatabase(db);
+  return { updatedUser: { ...user }, db };
 }
 
 export async function updatePlayerFavoriteWeapon(

@@ -464,6 +464,8 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
       kills: pStats?.kills ?? 0,
       deaths: pStats?.deaths ?? 0,
       teamkills: pStats?.teamkills ?? 0,
+      headshots: pStats?.headshots ?? 0,
+      longestKillM: pStats?.longestKillM ?? 0,
     };
   }).sort((a, b) => {
     if (a.status !== b.status) return a.status === 'online' ? -1 : 1;

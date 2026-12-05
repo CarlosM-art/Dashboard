@@ -274,6 +274,40 @@ export interface OAuthProvidersStatus {
   };
 }
 
+export interface PlayerLinkCodeResponse {
+  ok: boolean;
+  code?: string;
+  command?: string;
+  expiresInMinutes?: number;
+  error?: string;
+}
+
+export interface PlayerGameSyncData {
+  ok: boolean;
+  linked: boolean;
+  justLinked?: boolean;
+  linkedVia?: 'steam_auto' | 'chat_code';
+  linkedAtBrasilia?: string;
+  syncedAtBrasilia?: string;
+  inGameNick?: string;
+  bohemiaGuidMasked?: string | null;
+  sessionFolder?: string | null;
+  inCurrentSession?: boolean;
+  status?: 'online' | 'offline';
+  lastSeenTime?: string;
+  factionCode?: string;
+  faction?: 'UK — Ucrânia' | 'RUS — Rússia' | null;
+  kills?: number;
+  deaths?: number;
+  teamkills?: number;
+  headshots?: number;
+  longestKillM?: number;
+  pendingCode?: string | null;
+  pendingCommand?: string | null;
+  hint?: string;
+  error?: string;
+}
+
 export interface ServerLiveStatus {
   name: string;
   ip: string;

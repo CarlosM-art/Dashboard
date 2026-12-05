@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  applyGameSyncToPlayer,
   banOperatorByAdmin,
   checkRconStatusApi,
   createSupportTicketApi,
@@ -19,8 +20,10 @@ import {
   rconModerationApi,
   registerOperatorAccount,
   replySupportTicketApi,
+  requestPlayerLinkCodeApi,
   resetSimulationState,
   simulateCombatMatch,
+  syncPlayerWithServerApi,
   unbanOperatorByAdmin,
   updateActiveServerMap,
   updatePlayerFavoriteWeapon,
@@ -31,6 +34,8 @@ import {
   AuditLogEntry,
   LiveKillfeedData,
   OAuthProvidersStatus,
+  PlayerGameSyncData,
+  PlayerLinkCodeResponse,
   PlayerProfile,
   PortalTab,
   ServerLiveStatus,
@@ -69,6 +74,10 @@ interface ServerContextValue {
   lockStaffLogs: () => void;
   rconStatus: RconActionResult | null;
   oauthProviders: OAuthProvidersStatus | null;
+  playerGameSync: PlayerGameSyncData | null;
+  isSyncingPlayer: boolean;
+  handleSyncPlayerWithServer: (force?: boolean, silent?: boolean) => Promise<PlayerGameSyncData | null>;
+  handleGenerateLinkCode: () => Promise<PlayerLinkCodeResponse | null>;
   checkRconStatus: () => Promise<void>;
   executeRconAction: (
     action: 'ban' | 'unban' | 'kick',
@@ -139,6 +148,8 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isSyncingStaff, setIsSyncingStaff] = useState(false);
   const [rconStatus, setRconStatus] = useState<RconActionResult | null>(null);
   const [oauthProviders, setOauthProviders] = useState<OAuthProvidersStatus | null>(null);
+  const [playerGameSync, setPlayerGameSync] = useState<PlayerGameSyncData | null>(null);
+  const [isSyncingPlayer, setIsSyncingPlayer] = useState(false);
   const [serverStatus, setServerStatus] = useState<ServerLiveStatus | null>(null);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -530,6 +541,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const handleLogout = useCallback(async () => {
     await logoutCurrentSession();
     setCurrentUser(null);
+    setPlayerGameSync(null);
     if (activeTab === 'dashboard' || activeTab === 'admin') {
       setActiveTabState('home');
     }
@@ -539,6 +551,74 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       message: 'Desconectado do terminal tático MCB.',
     });
   }, [activeTab, pushToast]);
+
+  const handleSyncPlayerWithServer = useCallback(
+    async (force = true, silent = false): Promise<PlayerGameSyncData | null> => {
+      if (!currentUser) return null;
+      setIsSyncingPlayer(true);
+      try {
+        const res = await syncPlayerWithServerApi(currentUser, force);
+        setPlayerGameSync(res);
+        if (res.ok && res.linked) {
+          const { updatedUser, db } = applyGameSyncToPlayer(currentUser.id, res);
+          if (updatedUser) {
+            setCurrentUser(updatedUser);
+            setPlayers(db.players);
+          }
+          if (!silent || res.justLinked) {
+            pushToast({
+              type: 'success',
+              title: res.justLinked
+                ? `Conta vinculada ao servidor (${res.inGameNick})!`
+                : 'Dashboard sincronizado com o servidor',
+              message: res.inCurrentSession
+                ? `Sessão atual: ${res.kills ?? 0} kills • ${res.deaths ?? 0} deaths • ${res.headshots ?? 0} headshots.`
+                : 'Conta vinculada. Entre na partida atual para atualizar suas estatísticas ao vivo.',
+            });
+          }
+        } else if (!silent) {
+          pushToast({
+            type: res.ok ? 'info' : 'warning',
+            title: res.ok ? 'Conta ainda não vinculada' : 'Falha ao sincronizar',
+            message:
+              res.error ||
+              res.hint ||
+              'Gere um código !vincular e envie no chat dentro do servidor.',
+          });
+        }
+        return res;
+      } finally {
+        setIsSyncingPlayer(false);
+      }
+    },
+    [currentUser, pushToast]
+  );
+
+  const handleGenerateLinkCode = useCallback(async (): Promise<PlayerLinkCodeResponse | null> => {
+    if (!currentUser) return null;
+    const res = await requestPlayerLinkCodeApi(currentUser);
+    if (res.ok && res.command) {
+      setPlayerGameSync((prev) => ({
+        ok: true,
+        linked: false,
+        ...(prev || {}),
+        pendingCode: res.code || null,
+        pendingCommand: res.command || null,
+      }));
+      pushToast({
+        type: 'info',
+        title: `Código gerado: ${res.code}`,
+        message: `Envie "${res.command}" no chat dentro do servidor MCB e clique em Verificar Vinculação.`,
+      });
+    } else {
+      pushToast({
+        type: 'danger',
+        title: 'Erro ao gerar código',
+        message: res.error || 'Tente novamente em instantes.',
+      });
+    }
+    return res;
+  }, [currentUser, pushToast]);
 
   const handleSimulateMatch = useCallback(async (): Promise<SimulatedMatchSummary | null> => {
     if (!currentUser) return null;
@@ -743,6 +823,10 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         lockStaffLogs,
         rconStatus,
         oauthProviders,
+        playerGameSync,
+        isSyncingPlayer,
+        handleSyncPlayerWithServer,
+        handleGenerateLinkCode,
         checkRconStatus,
         executeRconAction,
         sendRconAnnouncement,

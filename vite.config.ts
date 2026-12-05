@@ -23,6 +23,11 @@ import {
   handleSteamCallback,
   consumeAuthTicket,
 } from './server/oauthService.mjs';
+// @ts-expect-error modulo ESM Node para Sincronização de Jogadores com o Servidor
+import {
+  generatePlayerLinkCode,
+  syncPlayerWithGameServer,
+} from './server/playerSyncService.mjs';
 
 interface MiddlewareReq {
   url?: string;
@@ -203,6 +208,36 @@ function mcbLiveTelemetryPlugin(): Plugin {
 
     middlewares.use('/api/auth/steam', (req, res) => {
       sendRedirect(res, buildSteamLoginRedirect(req));
+    });
+
+    // Sincronização do Dashboard do Jogador com o Servidor Arma Reforger (Read-Only RazeHost)
+    middlewares.use('/api/player/link-code', async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST.' });
+      const body = await readJsonBody(req);
+      const result = generatePlayerLinkCode({
+        accountKey: String(body.accountKey || ''),
+        provider: String(body.provider || 'local'),
+        providerId: String(body.providerId || ''),
+      });
+      sendJson(res, result.ok ? 200 : 400, result);
+    });
+
+    middlewares.use('/api/player/sync', async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST.' });
+      try {
+        const body = await readJsonBody(req);
+        const result = await syncPlayerWithGameServer({
+          accountKey: String(body.accountKey || ''),
+          provider: String(body.provider || 'local'),
+          providerId: String(body.providerId || ''),
+          steamId: body.steamId ? String(body.steamId) : undefined,
+          discordId: body.discordId ? String(body.discordId) : undefined,
+          force: Boolean(body.force),
+        });
+        sendJson(res, result.ok ? 200 : 502, result);
+      } catch (err) {
+        sendJson(res, 500, { ok: false, linked: false, error: String(err) });
+      }
     });
   };
 

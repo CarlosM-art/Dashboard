@@ -20,6 +20,10 @@ import {
   handleSteamCallback,
   consumeAuthTicket,
 } from './oauthService.mjs';
+import {
+  generatePlayerLinkCode,
+  syncPlayerWithGameServer,
+} from './playerSyncService.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -208,6 +212,51 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/auth/steam') {
     res.writeHead(302, { Location: buildSteamLoginRedirect(req), 'Cache-Control': 'no-store' });
     res.end();
+    return;
+  }
+
+  if (url.pathname === '/api/player/link-code' || url.pathname === '/api/player/sync') {
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+    if (req.method !== 'POST') {
+      res.writeHead(405, headers);
+      res.end(JSON.stringify({ ok: false, error: 'Use POST.' }));
+      return;
+    }
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    let body = {};
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    } catch {
+      body = {};
+    }
+
+    if (url.pathname === '/api/player/link-code') {
+      const result = generatePlayerLinkCode({
+        accountKey: String(body.accountKey || ''),
+        provider: String(body.provider || 'local'),
+        providerId: String(body.providerId || ''),
+      });
+      res.writeHead(result.ok ? 200 : 400, headers);
+      res.end(JSON.stringify(result));
+      return;
+    }
+
+    try {
+      const result = await syncPlayerWithGameServer({
+        accountKey: String(body.accountKey || ''),
+        provider: String(body.provider || 'local'),
+        providerId: String(body.providerId || ''),
+        steamId: body.steamId ? String(body.steamId) : undefined,
+        discordId: body.discordId ? String(body.discordId) : undefined,
+        force: Boolean(body.force),
+      });
+      res.writeHead(result.ok ? 200 : 502, headers);
+      res.end(JSON.stringify(result));
+    } catch (err) {
+      res.writeHead(500, headers);
+      res.end(JSON.stringify({ ok: false, linked: false, error: String(err) }));
+    }
     return;
   }
 

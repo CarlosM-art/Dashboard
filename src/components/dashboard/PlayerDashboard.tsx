@@ -1,15 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   Award,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Crosshair,
   Crown,
   Flame,
+  Link2,
   Lock,
   Medal,
   PlusCircle,
+  RefreshCw,
   Shield,
   ShieldAlert,
   Skull,
@@ -80,12 +84,29 @@ const RARITY_STYLES: Record<
 };
 
 export const PlayerDashboard: React.FC = () => {
-  const { currentUser, handleSimulateMatch, handleUpdateFavoriteWeapon, setActiveTab } =
-    useServer();
+  const {
+    currentUser,
+    playerGameSync,
+    isSyncingPlayer,
+    handleSyncPlayerWithServer,
+    handleGenerateLinkCode,
+    handleSimulateMatch,
+    handleUpdateFavoriteWeapon,
+    setActiveTab,
+    pushToast,
+  } = useServer();
   const [simulating, setSimulating] = useState(false);
   const [savingWeapon, setSavingWeapon] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
   const [lastMatchReport, setLastMatchReport] = useState<SimulatedMatchSummary | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<BadgeDefinition>(BADGE_CATALOG[0]);
+
+  useEffect(() => {
+    if (currentUser && !playerGameSync) {
+      handleSyncPlayerWithServer(false, true);
+    }
+  }, [currentUser, playerGameSync, handleSyncPlayerWithServer]);
 
   if (!currentUser) return null;
 
@@ -119,6 +140,35 @@ export const PlayerDashboard: React.FC = () => {
     } finally {
       setSavingWeapon(false);
     }
+  };
+
+  const onGenerateCodeClick = async () => {
+    setGeneratingCode(true);
+    try {
+      await handleGenerateLinkCode();
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const copyCommand = async (cmd: string) => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+    } catch {
+      const input = document.createElement('input');
+      input.value = cmd;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+    setCopiedCmd(true);
+    pushToast({
+      type: 'info',
+      title: 'Comando Copiado',
+      message: `Cole "${cmd}" no chat dentro do servidor Arma Reforger.`,
+    });
+    setTimeout(() => setCopiedCmd(false), 2000);
   };
 
   const onSimulateClick = async () => {
@@ -314,6 +364,169 @@ export const PlayerDashboard: React.FC = () => {
             </div>
           )}
         </div>
+      </section>
+
+      {/* SINCRONIZAÇÃO REAL COM O SERVIDOR ARMA REFORGER */}
+      <section
+        className={`hud-card hud-corners rounded-lg p-6 space-y-4 ${
+          playerGameSync?.linked ? 'border-emerald-500/50' : 'border-[#06B6D4]/50'
+        }`}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-[#06B6D4] flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-[#F59E0B]" /> SINCRONIZAÇÃO COM O SERVIDOR ARMA
+              REFORGER
+            </div>
+            <h2 className="font-display font-bold text-2xl text-white mt-0.5 flex flex-wrap items-center gap-2.5">
+              {playerGameSync?.linked ? (
+                <>
+                  <span>CONTA VINCULADA AO JOGO</span>
+                  <span className="font-mono text-xs px-2.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300">
+                    {playerGameSync.linkedVia === 'steam_auto'
+                      ? 'Automático via SteamID64'
+                      : 'Vinculado via Chat (!vincular)'}
+                  </span>
+                </>
+              ) : (
+                <span>VINCULAR DASHBOARD AO SERVIDOR MCB</span>
+              )}
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isSyncingPlayer}
+              onClick={() => handleSyncPlayerWithServer(true, false)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[#4B6B43] hover:bg-[#5B8052] disabled:opacity-60 text-white text-xs font-semibold border border-[#5B8052] transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingPlayer ? 'animate-spin' : ''}`} />
+              {isSyncingPlayer
+                ? 'Sincronizando...'
+                : playerGameSync?.linked
+                ? 'Sincronizar Agora'
+                : 'Verificar Vinculação'}
+            </button>
+
+            {!playerGameSync?.linked && (
+              <button
+                type="button"
+                disabled={generatingCode}
+                onClick={onGenerateCodeClick}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[#0B0E11] hover:bg-[#1A212B] border border-[#06B6D4]/60 text-[#06B6D4] text-xs font-semibold transition-colors"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                {generatingCode ? 'Gerando...' : 'Gerar Código !vincular'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {playerGameSync?.linked ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 font-mono text-xs">
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Nick In-Game</div>
+                <div className="text-sm font-bold text-white mt-0.5 truncate">
+                  {playerGameSync.inGameNick}
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Bohemia GUID</div>
+                <div className="text-xs font-semibold text-[#06B6D4] mt-1 truncate">
+                  {playerGameSync.bohemiaGuidMasked || '—'}
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Status na Sessão</div>
+                <div
+                  className={`text-sm font-bold mt-0.5 ${
+                    playerGameSync.status === 'online' ? 'text-emerald-400' : 'text-slate-300'
+                  }`}
+                >
+                  {playerGameSync.status === 'online' ? 'Online no Front' : 'Offline'}
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Kills / Deaths (Sessão)</div>
+                <div className="text-sm font-bold text-[#F59E0B] mt-0.5">
+                  {playerGameSync.kills ?? 0} / {playerGameSync.deaths ?? 0}
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Headshots</div>
+                <div className="text-sm font-bold text-emerald-300 mt-0.5">
+                  {playerGameSync.headshots ?? 0}
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Maior Tiro</div>
+                <div className="text-sm font-bold text-[#06B6D4] mt-0.5">
+                  {playerGameSync.longestKillM ? `${playerGameSync.longestKillM}m` : '—'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
+              <span>
+                Vinculado em {playerGameSync.linkedAtBrasilia} • Visto: {playerGameSync.lastSeenTime}
+              </span>
+              {playerGameSync.syncedAtBrasilia && (
+                <span>Última leitura: {playerGameSync.syncedAtBrasilia} (Brasília)</span>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="bg-[#0B0E11] border border-[#232B35] rounded-lg p-4 space-y-3">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              {currentUser.steamId ? (
+                <>
+                  Sua conta <strong className="text-[#66c0f4]">Steam</strong> vincula{' '}
+                  <strong className="text-emerald-300">automaticamente</strong> assim que você
+                  entrar no servidor MCB. Se preferir vincular manualmente agora (ou estiver no
+                  console), gere um código abaixo e envie no chat in-game.
+                </>
+              ) : (
+                <>
+                  Para sincronizar suas estatísticas reais do Arma Reforger com sua conta{' '}
+                  <strong className="text-white">Discord</strong> (ou Console Xbox/PS5), clique em{' '}
+                  <strong className="text-[#06B6D4]">Gerar Código !vincular</strong>, envie o
+                  comando no chat dentro do servidor MCB e depois clique em{' '}
+                  <strong className="text-emerald-300">Verificar Vinculação</strong>.
+                </>
+              )}
+            </p>
+
+            {playerGameSync?.pendingCommand && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141920] border border-[#F59E0B]/60 rounded-lg p-3.5">
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-[#F59E0B]">
+                    Envie este comando no chat dentro do servidor MCB (válido por 15 min):
+                  </div>
+                  <div className="font-mono text-lg font-bold text-white mt-0.5">
+                    {playerGameSync.pendingCommand}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyCommand(playerGameSync.pendingCommand!)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded bg-[#0B0E11] hover:bg-[#1A212B] border border-[#232B35] hover:border-[#F59E0B] font-mono text-xs text-[#F59E0B] shrink-0"
+                >
+                  {copiedCmd ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" /> Copiado!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" /> Copiar Comando
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* ESTATÍSTICAS DE COMBATE (SCORE) */}
