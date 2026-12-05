@@ -9,13 +9,16 @@ import {
   fetchLiveKillfeedApi,
   fetchLiveServerA2S,
   fetchOAuthProvidersStatus,
+  fetchServerSessionApi,
   fetchStaffConsoleLogsApi,
   fetchStaffLogsApi,
   fetchSupportTickets,
+  loginAdminApiKeyApi,
   loginAsDemoAccount,
   loginWithCredentials,
   loginWithExternalProvider,
   logoutCurrentSession,
+  logoutServerSessionApi,
   rconAnnounceApi,
   rconModerationApi,
   registerOperatorAccount,
@@ -48,8 +51,6 @@ import {
   TicketStatus,
   UserRole,
 } from '../types/mcb';
-
-const STAFF_KEY_STORAGE = 'mcb_staff_key_session';
 
 export interface TacticalToast {
   id: string;
@@ -140,9 +141,8 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isSyncingA2S, setIsSyncingA2S] = useState(false);
   const [killfeed, setKillfeed] = useState<LiveKillfeedData | null>(null);
   const [isSyncingKillfeed, setIsSyncingKillfeed] = useState(false);
-  const [staffKey, setStaffKey] = useState<string>(
-    () => sessionStorage.getItem(STAFF_KEY_STORAGE) ?? ''
-  );
+  const [csrfToken, setCsrfToken] = useState<string>('');
+  const [staffVerified, setStaffVerified] = useState<boolean>(false);
   const [staffLogs, setStaffLogs] = useState<StaffLogsData | null>(null);
   const [consoleLogs, setConsoleLogs] = useState<StaffConsoleLogsData | null>(null);
   const [isSyncingStaff, setIsSyncingStaff] = useState(false);
@@ -200,24 +200,63 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     let mounted = true;
-    fetchInitialPortalState().then(async ({ db, currentUser: savedUser }) => {
+    fetchInitialPortalState().then(async ({ db }) => {
       if (!mounted) return;
       setServerStatus(db.serverStatus);
       setPlayers(db.players);
       setAuditLogs(db.auditLogs);
-      setCurrentUser(savedUser);
-      setIsLoading(false);
 
-      const [live, kf, loadedTickets, providers] = await Promise.all([
+      // Limpa eventual chave antiga do sessionStorage (migração para HttpOnly cookie)
+      sessionStorage.removeItem('mcb_staff_key_session');
+
+      // Valida sessão real no servidor via Cookie HttpOnly assinado
+      const [serverSession, live, kf, providers] = await Promise.all([
+        fetchServerSessionApi(),
         fetchLiveServerA2S(false),
         fetchLiveKillfeedApi(false),
-        fetchSupportTickets(),
         fetchOAuthProvidersStatus(),
       ]);
+
+      if (mounted && serverSession?.csrfToken) {
+        setCsrfToken(serverSession.csrfToken);
+      }
       if (mounted && live) setServerStatus(live);
       if (mounted && kf) setKillfeed(kf);
-      if (mounted) setTickets(loadedTickets);
       if (mounted && providers) setOauthProviders(providers);
+
+      if (mounted && serverSession?.authenticated && serverSession.user) {
+        const su = serverSession.user;
+        if (su.provider === 'admin_key') {
+          const { user, db: updatedDb } = await loginAsDemoAccount('admin');
+          if (mounted) {
+            setPlayers(updatedDb.players);
+            setCurrentUser(user);
+            setStaffVerified(Boolean(su.staffVerified));
+          }
+        } else if (su.provider === 'discord' || su.provider === 'steam') {
+          const { user, db: updatedDb } = await loginWithExternalProvider({
+            provider: su.provider,
+            providerId: su.providerId,
+            nickname: su.nickname,
+            username: su.nickname,
+            avatarUrl: su.avatarUrl,
+            isAdmin: su.role === 'admin',
+          });
+          if (mounted) {
+            setPlayers(updatedDb.players);
+            setCurrentUser(user);
+            setStaffVerified(Boolean(su.staffVerified));
+          }
+        }
+        const loadedTickets = await fetchSupportTickets();
+        if (mounted) setTickets(loadedTickets);
+      } else if (mounted) {
+        setCurrentUser(null);
+        setStaffVerified(false);
+        setTickets([]);
+      }
+
+      if (mounted) setIsLoading(false);
 
       // Processa retorno de autenticação externa (Discord OAuth2 / Steam OpenID)
       const params = new URLSearchParams(window.location.search);
@@ -238,13 +277,17 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       } else if (oauthTicket && mounted) {
         const exchanged = await exchangeOAuthTicket(oauthTicket);
         if (exchanged.ok && exchanged.profile && mounted) {
+          if (exchanged.csrfToken) setCsrfToken(exchanged.csrfToken);
           const { user, db: updatedDb, isNewAccount } = await loginWithExternalProvider(
             exchanged.profile
           );
           setPlayers(updatedDb.players);
           setCurrentUser(user);
+          setStaffVerified(Boolean(exchanged.user?.staffVerified));
           setIsAuthModalOpen(false);
           setActiveTabState('dashboard');
+          const loadedTickets = await fetchSupportTickets();
+          if (mounted) setTickets(loadedTickets);
           const providerLabel = exchanged.profile.provider === 'discord' ? 'Discord' : 'Steam';
           pushToast({
             type: 'success',
@@ -281,31 +324,30 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const lockStaffLogs = useCallback(() => {
-    sessionStorage.removeItem(STAFF_KEY_STORAGE);
-    setStaffKey('');
+    setStaffVerified(false);
     setStaffLogs(null);
     setConsoleLogs(null);
     setRconStatus(null);
   }, []);
 
   const checkRconStatus = useCallback(async () => {
-    if (!staffKey) return;
+    if (!staffVerified) return;
     try {
-      setRconStatus(await checkRconStatusApi(staffKey));
+      setRconStatus(await checkRconStatusApi());
     } catch {
       setRconStatus({ ok: false, connected: false, error: 'Falha ao consultar status RCON.' });
     }
-  }, [staffKey]);
+  }, [staffVerified]);
 
   const executeRconAction = useCallback(
     async (
       action: 'ban' | 'unban' | 'kick',
       payload: { guid: string; playerName: string; durationSeconds?: number; reason?: string }
     ): Promise<RconActionResult> => {
-      if (!staffKey) {
-        return { ok: false, error: 'Desbloqueie a chave da staff primeiro.' };
+      if (!staffVerified || !csrfToken) {
+        return { ok: false, error: 'Autenticação administrativa obrigatória.' };
       }
-      const res = await rconModerationApi(staffKey, action, payload);
+      const res = await rconModerationApi(csrfToken, action, payload);
       if (res.ok) {
         const labels = { ban: 'Banimento RCON enviado', unban: 'Desbanimento RCON enviado', kick: 'Kick RCON enviado' };
         pushToast({
@@ -313,7 +355,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           title: `${labels[action]}: ${payload.playerName}`,
           message: res.response || 'Comando confirmado pelo servidor.',
         });
-        setStaffLogs(await fetchStaffLogsApi(staffKey, true));
+        setStaffLogs(await fetchStaffLogsApi(true));
       } else {
         pushToast({
           type: 'warning',
@@ -323,28 +365,42 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       return res;
     },
-    [staffKey, pushToast]
+    [staffVerified, csrfToken, pushToast]
   );
 
-  const unlockStaffLogs = useCallback(async (key: string) => {
-    const trimmed = key.trim();
-    const [data, consoleData] = await Promise.all([
-      fetchStaffLogsApi(trimmed, true),
-      fetchStaffConsoleLogsApi(trimmed, true).catch(() => null),
-    ]);
-    sessionStorage.setItem(STAFF_KEY_STORAGE, trimmed);
-    setStaffKey(trimmed);
-    setStaffLogs(data);
-    if (consoleData) setConsoleLogs(consoleData);
-  }, []);
+  const unlockStaffLogs = useCallback(
+    async (key: string) => {
+      const trimmed = key.trim();
+      let token = csrfToken;
+      if (!token) {
+        const sess = await fetchServerSessionApi();
+        token = sess?.csrfToken || '';
+        if (token) setCsrfToken(token);
+      }
+      const authRes = await loginAdminApiKeyApi(trimmed, token);
+      if (!authRes.ok) {
+        throw new Error(authRes.error || 'Chave da staff inválida.');
+      }
+      if (authRes.csrfToken) setCsrfToken(authRes.csrfToken);
+      setStaffVerified(true);
+
+      const [data, consoleData] = await Promise.all([
+        fetchStaffLogsApi(true),
+        fetchStaffConsoleLogsApi(true).catch(() => null),
+      ]);
+      setStaffLogs(data);
+      if (consoleData) setConsoleLogs(consoleData);
+    },
+    [csrfToken]
+  );
 
   const refreshStaffLogs = useCallback(async () => {
-    if (!staffKey) return;
+    if (!staffVerified) return;
     setIsSyncingStaff(true);
     try {
       const [data, consoleData] = await Promise.all([
-        fetchStaffLogsApi(staffKey, true),
-        fetchStaffConsoleLogsApi(staffKey, true).catch(() => null),
+        fetchStaffLogsApi(true),
+        fetchStaffConsoleLogsApi(true).catch(() => null),
       ]);
       setStaffLogs(data);
       if (consoleData) setConsoleLogs(consoleData);
@@ -353,21 +409,19 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } finally {
       setIsSyncingStaff(false);
     }
-  }, [staffKey, lockStaffLogs]);
+  }, [staffVerified, lockStaffLogs]);
 
-  // Logs da staff: só carregam para admin logado com a chave válida
+  // Logs da staff: só carregam para admin com sessão HttpOnly verificada no backend
   useEffect(() => {
-    if (currentUser?.role !== 'admin') {
-      if (staffKey) lockStaffLogs();
+    if (currentUser?.role !== 'admin' || !staffVerified) {
       return;
     }
-    if (!staffKey) return;
     let active = true;
     const load = async () => {
       try {
         const [data, consoleData] = await Promise.all([
-          fetchStaffLogsApi(staffKey, false),
-          fetchStaffConsoleLogsApi(staffKey, false).catch(() => null),
+          fetchStaffLogsApi(false),
+          fetchStaffConsoleLogsApi(false).catch(() => null),
         ]);
         if (active) {
           setStaffLogs(data);
@@ -383,7 +437,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       active = false;
       window.clearInterval(id);
     };
-  }, [currentUser?.role, staffKey, lockStaffLogs]);
+  }, [currentUser?.role, staffVerified, lockStaffLogs]);
 
   const sendRconAnnouncement = useCallback(
     async (payload: {
@@ -391,10 +445,10 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       mode: 'BOTH' | 'POPUP' | 'CHAT';
       message: string;
     }): Promise<RconActionResult> => {
-      if (!staffKey) {
-        return { ok: false, error: 'Desbloqueie a chave da staff primeiro.' };
+      if (!staffVerified || !csrfToken) {
+        return { ok: false, error: 'Autenticação administrativa obrigatória.' };
       }
-      const res = await rconAnnounceApi(staffKey, payload);
+      const res = await rconAnnounceApi(csrfToken, payload);
       if (res.ok) {
         pushToast({
           type: 'success',
@@ -410,7 +464,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       return res;
     },
-    [staffKey, pushToast]
+    [staffVerified, csrfToken, pushToast]
   );
 
   const setActiveTab = useCallback(
@@ -485,14 +539,19 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         throw new Error('Informe a STAFF_API_KEY para autenticar como Administrador.');
       }
 
-      const data = await fetchStaffLogsApi(clean, true);
-      if (!data || data.error) {
-        throw new Error(data?.error || 'API Key da Staff inválida ou não autorizada.');
+      let token = csrfToken;
+      if (!token) {
+        const sess = await fetchServerSessionApi();
+        token = sess?.csrfToken || '';
+        if (token) setCsrfToken(token);
       }
 
-      sessionStorage.setItem(STAFF_KEY_STORAGE, clean);
-      setStaffKey(clean);
-      setStaffLogs(data);
+      const authRes = await loginAdminApiKeyApi(clean, token);
+      if (!authRes.ok) {
+        throw new Error(authRes.error || 'API Key da Staff inválida ou não autorizada.');
+      }
+      if (authRes.csrfToken) setCsrfToken(authRes.csrfToken);
+      setStaffVerified(true);
 
       const { user, db } = await loginAsDemoAccount('admin');
       setServerStatus((prev) => prev ?? db.serverStatus);
@@ -503,20 +562,24 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setActiveTabState('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      const [cLogs, rStatus] = await Promise.all([
-        fetchStaffConsoleLogsApi(clean, true),
-        checkRconStatusApi(clean),
+      const [data, cLogs, rStatus, loadedTickets] = await Promise.all([
+        fetchStaffLogsApi(true).catch(() => null),
+        fetchStaffConsoleLogsApi(true).catch(() => null),
+        checkRconStatusApi().catch(() => ({ ok: false, connected: false })),
+        fetchSupportTickets(),
       ]);
+      if (data) setStaffLogs(data);
       if (cLogs && !('error' in cLogs)) setConsoleLogs(cLogs);
       setRconStatus(rStatus);
+      setTickets(loadedTickets);
 
       pushToast({
         type: 'success',
         title: `Admin Autenticado (${user.nickname})`,
-        message: 'Área Administrativa, Logs da Staff e RCON desbloqueados via API Key.',
+        message: 'Sessão HttpOnly ativa. Área Administrativa, Logs e RCON desbloqueados.',
       });
     },
-    [pushToast]
+    [csrfToken, pushToast]
   );
 
   const handleRegister = useCallback(
@@ -539,25 +602,32 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const handleLogout = useCallback(async () => {
+    if (csrfToken) {
+      await logoutServerSessionApi(csrfToken);
+    }
     await logoutCurrentSession();
     setCurrentUser(null);
     setPlayerGameSync(null);
+    setTickets([]);
+    lockStaffLogs();
+    const freshSess = await fetchServerSessionApi();
+    if (freshSess?.csrfToken) setCsrfToken(freshSess.csrfToken);
     if (activeTab === 'dashboard' || activeTab === 'admin') {
       setActiveTabState('home');
     }
     pushToast({
       type: 'info',
       title: 'Sessão Encerrada',
-      message: 'Desconectado do terminal tático MCB.',
+      message: 'Cookie de sessão revogado com segurança.',
     });
-  }, [activeTab, pushToast]);
+  }, [activeTab, csrfToken, lockStaffLogs, pushToast]);
 
   const handleSyncPlayerWithServer = useCallback(
     async (force = true, silent = false): Promise<PlayerGameSyncData | null> => {
-      if (!currentUser) return null;
+      if (!currentUser || !csrfToken) return null;
       setIsSyncingPlayer(true);
       try {
-        const res = await syncPlayerWithServerApi(currentUser, force);
+        const res = await syncPlayerWithServerApi(csrfToken, force);
         setPlayerGameSync(res);
         if (res.ok && res.linked) {
           const { updatedUser, db } = applyGameSyncToPlayer(currentUser.id, res);
@@ -591,12 +661,12 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setIsSyncingPlayer(false);
       }
     },
-    [currentUser, pushToast]
+    [currentUser, csrfToken, pushToast]
   );
 
   const handleGenerateLinkCode = useCallback(async (): Promise<PlayerLinkCodeResponse | null> => {
-    if (!currentUser) return null;
-    const res = await requestPlayerLinkCodeApi(currentUser);
+    if (!currentUser || !csrfToken) return null;
+    const res = await requestPlayerLinkCodeApi(csrfToken);
     if (res.ok && res.command) {
       setPlayerGameSync((prev) => ({
         ok: true,
@@ -735,41 +805,63 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       reportedPlayer?: string;
       evidenceUrl?: string;
     }): Promise<SupportTicket | null> => {
-      if (!currentUser) {
+      if (!currentUser || !csrfToken) {
         setIsAuthModalOpen(true);
         return null;
       }
-      const { ticket, tickets: updated } = await createSupportTicketApi({
-        author: currentUser,
-        ...payload,
-      });
-      setTickets(updated);
-      pushToast({
-        type: 'success',
-        title: `Ticket ${ticket.id} Aberto`,
-        message: 'Sua solicitação foi encaminhada para a equipe administrativa.',
-      });
-      return ticket;
+      try {
+        const { ticket, tickets: updated } = await createSupportTicketApi({
+          csrfToken,
+          faction: currentUser.faction,
+          category: payload.category,
+          subject: payload.subject,
+          description: payload.description,
+          reportedPlayer: payload.reportedPlayer,
+          evidenceUrl: payload.evidenceUrl,
+        });
+        setTickets(updated);
+        pushToast({
+          type: 'success',
+          title: `Ticket ${ticket.id} Aberto`,
+          message: 'Sua solicitação foi encaminhada com segurança para a equipe administrativa.',
+        });
+        return ticket;
+      } catch (err) {
+        pushToast({
+          type: 'danger',
+          title: 'Erro ao abrir ticket',
+          message: err instanceof Error ? err.message : 'Verifique os dados informados.',
+        });
+        return null;
+      }
     },
-    [currentUser, pushToast]
+    [currentUser, csrfToken, pushToast]
   );
 
   const handleReplyTicket = useCallback(
     async (ticketId: string, body: string) => {
-      if (!currentUser || !body.trim()) return;
-      const updated = await replySupportTicketApi({
-        ticketId,
-        sender: currentUser,
-        body,
-      });
-      setTickets(updated);
-      pushToast({
-        type: 'info',
-        title: `Resposta enviada (${ticketId})`,
-        message: 'Mensagem registrada no histórico do ticket.',
-      });
+      if (!currentUser || !csrfToken || !body.trim()) return;
+      try {
+        const updated = await replySupportTicketApi({
+          csrfToken,
+          ticketId,
+          body,
+        });
+        setTickets(updated);
+        pushToast({
+          type: 'info',
+          title: `Resposta enviada (${ticketId})`,
+          message: 'Mensagem registrada no histórico do ticket.',
+        });
+      } catch (err) {
+        pushToast({
+          type: 'danger',
+          title: 'Erro ao responder',
+          message: err instanceof Error ? err.message : 'Não foi possível enviar sua resposta.',
+        });
+      }
     },
-    [currentUser, pushToast]
+    [currentUser, csrfToken, pushToast]
   );
 
   const handleUpdateFavoriteWeapon = useCallback(
@@ -789,20 +881,28 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const handleUpdateTicketStatus = useCallback(
     async (ticketId: string, status: TicketStatus) => {
-      if (!currentUser || currentUser.role !== 'admin') return;
-      const updated = await updateSupportTicketStatusApi({
-        ticketId,
-        status,
-        adminNick: currentUser.nickname,
-      });
-      setTickets(updated);
-      pushToast({
-        type: 'success',
-        title: `Ticket ${ticketId}: ${status}`,
-        message: `Status atualizado por ${currentUser.nickname}.`,
-      });
+      if (!currentUser || currentUser.role !== 'admin' || !csrfToken) return;
+      try {
+        const updated = await updateSupportTicketStatusApi({
+          csrfToken,
+          ticketId,
+          status,
+        });
+        setTickets(updated);
+        pushToast({
+          type: 'success',
+          title: `Ticket ${ticketId}: ${status}`,
+          message: `Status atualizado por ${currentUser.nickname}.`,
+        });
+      } catch (err) {
+        pushToast({
+          type: 'danger',
+          title: 'Erro ao atualizar status',
+          message: err instanceof Error ? err.message : 'Permissão insuficiente.',
+        });
+      }
     },
-    [currentUser, pushToast]
+    [currentUser, csrfToken, pushToast]
   );
 
   return (
@@ -816,7 +916,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         refreshKillfeed: () => refreshKillfeed(true),
         staffLogs,
         consoleLogs,
-        staffUnlocked: Boolean(staffKey) && staffLogs !== null,
+        staffUnlocked: staffVerified && staffLogs !== null,
         isSyncingStaff,
         unlockStaffLogs,
         refreshStaffLogs,

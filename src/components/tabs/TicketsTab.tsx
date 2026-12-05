@@ -43,10 +43,16 @@ export const TicketsTab: React.FC = () => {
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
 
-  // Membros veem EXCLUSIVAMENTE os seus próprios tickets
+  // O backend já filtra tickets por sessão (anti-IDOR); para admin, mostra apenas os que ele abriu aqui
   const myTickets = useMemo(() => {
     if (!currentUser) return [];
-    return tickets.filter((t) => t.authorId === currentUser.id);
+    if (currentUser.role !== 'admin') return tickets;
+    return tickets.filter(
+      (t) =>
+        t.authorId === 'admin:staff-key' ||
+        t.authorId === currentUser.id ||
+        t.authorNickname === currentUser.nickname
+    );
   }, [tickets, currentUser]);
 
   const activeTicket =
@@ -286,11 +292,12 @@ export const TicketsTab: React.FC = () => {
                         Denunciado: {activeTicket.reportedPlayer}
                       </div>
                     )}
-                    {activeTicket.evidenceUrl && (
+                    {activeTicket.evidenceUrl &&
+                      /^https?:\/\//i.test(activeTicket.evidenceUrl) && (
                       <a
                         href={activeTicket.evidenceUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 font-mono text-xs text-[#06B6D4] hover:underline mt-1"
                       >
                         <ExternalLink className="w-3 h-3" /> Ver prova anexada

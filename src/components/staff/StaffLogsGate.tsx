@@ -76,8 +76,10 @@ export const StaffLogsGate: React.FC<{ children: React.ReactNode }> = ({ childre
             </h2>
             <p className="text-sm text-slate-300 mt-1">
               Cole a chave da staff (<code className="font-mono text-[#06B6D4]">STAFF_API_KEY</code>{' '}
-              do arquivo <code className="font-mono">.env</code> do servidor do portal). Ela fica
-              guardada só nesta aba do navegador e é validada pelo servidor.
+              do arquivo <code className="font-mono">.env</code> do servidor do portal). Ela é
+              validada no backend e convertida em um cookie de sessão{' '}
+              <code className="font-mono text-emerald-300">HttpOnly</code> assinado (nunca salva no
+              navegador).
             </p>
           </div>
         </div>

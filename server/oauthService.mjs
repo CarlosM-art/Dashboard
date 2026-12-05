@@ -197,8 +197,9 @@ export async function handleDiscordCallback(req, url) {
 
     return `${origin}/?oauth_ticket=${encodeURIComponent(ticket)}`;
   } catch (err) {
+    console.error('[MCB AppSec][DiscordCallback]', err);
     return `${origin}/?oauth_error=${encodeURIComponent(
-      `Erro na conexão com Discord: ${err instanceof Error ? err.message : String(err)}`
+      'Não foi possível concluir a autenticação com o Discord. Tente novamente.'
     )}`;
   }
 }
@@ -325,8 +326,9 @@ export async function handleSteamCallback(req, url) {
 
     return `${origin}/?oauth_ticket=${encodeURIComponent(ticket)}`;
   } catch (err) {
+    console.error('[MCB AppSec][SteamCallback]', err);
     return `${origin}/?oauth_error=${encodeURIComponent(
-      `Erro ao validar login Steam: ${err instanceof Error ? err.message : String(err)}`
+      'Não foi possível validar o login na Steam. Tente novamente.'
     )}`;
   }
 }

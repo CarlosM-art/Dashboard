@@ -19,14 +19,12 @@ import {
   StaffLogsData,
   SupportTicket,
   TicketCategory,
-  TicketPriority,
   TicketStatus,
   UserRole,
 } from '../types/mcb';
 
 const STORAGE_DB_KEY = 'mcb_portal_db_v5';
 const STORAGE_SESSION_KEY = 'mcb_session_user_id_v5';
-const STORAGE_TICKETS_KEY = 'mcb_tickets_db_v1';
 
 export interface RealA2sApiPayload {
   online: boolean;
@@ -68,7 +66,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-demo-player',
       nickname: 'Sgt_Viana',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: ' LOBO-14',
       faction: 'UK — Ucrânia',
@@ -97,7 +95,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-demo-admin',
       nickname: 'Cmd_CarlosM',
-      password: 'admin123',
+      password: '',
       role: 'admin',
       callsign: 'ALFA-01',
       faction: 'UK — Ucrânia',
@@ -121,7 +119,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-3',
       nickname: 'Ten_Almeida',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: 'FALCAO-02',
       faction: 'UK — Ucrânia',
@@ -145,7 +143,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-4',
       nickname: 'Cb_Moraes_BR',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: 'URUTU-07',
       faction: 'UK — Ucrânia',
@@ -169,7 +167,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-5',
       nickname: 'Ghost_Sniper762',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: 'SOMBRA-09',
       faction: 'RUS — Rússia',
@@ -201,7 +199,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-6',
       nickname: 'Sd_Pacheco',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: 'BRAVO-11',
       faction: 'UK — Ucrânia',
@@ -225,7 +223,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-7',
       nickname: 'Sub_Kowalski',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: ' JAGUAR-05',
       faction: 'UK — Ucrânia',
@@ -257,7 +255,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-8',
       nickname: 'Mercenario_Sul',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: 'CORVO-04',
       faction: 'RUS — Rússia',
@@ -286,7 +284,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-9',
       nickname: 'xX_AimLock_Xx',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: 'NULL-99',
       faction: 'RUS — Rússia',
@@ -317,7 +315,7 @@ function createInitialDatabase(): PersistedPortalDatabase {
     {
       id: 'plr-10',
       nickname: 'RamboSemRadio',
-      password: 'mcb123',
+      password: '',
       role: 'player',
       callsign: 'SOLO-00',
       faction: 'UK — Ucrânia',
@@ -788,12 +786,79 @@ export async function fetchLiveKillfeedApi(force = false): Promise<LiveKillfeedD
   }
 }
 
-export async function fetchStaffLogsApi(staffKey: string, force = false): Promise<StaffLogsData> {
+export interface ServerSessionUser {
+  accountKey: string;
+  role: UserRole;
+  staffVerified: boolean;
+  provider: 'discord' | 'steam' | 'admin_key' | 'local';
+  providerId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  steamId: string | null;
+  discordId: string | null;
+}
+
+export interface ServerSessionResponse {
+  ok: boolean;
+  authenticated: boolean;
+  user: ServerSessionUser | null;
+  csrfToken: string;
+}
+
+export async function fetchServerSessionApi(): Promise<ServerSessionResponse | null> {
+  try {
+    const res = await fetch('/api/auth/session', {
+      cache: 'no-store',
+      credentials: 'include',
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ServerSessionResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function loginAdminApiKeyApi(
+  apiKey: string,
+  csrfToken: string
+): Promise<{ ok: boolean; user?: ServerSessionUser; csrfToken?: string; error?: string }> {
+  const res = await fetch('/api/auth/admin-key', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify({ apiKey }),
+  });
+  return (await res.json()) as {
+    ok: boolean;
+    user?: ServerSessionUser;
+    csrfToken?: string;
+    error?: string;
+  };
+}
+
+export async function logoutServerSessionApi(csrfToken: string): Promise<void> {
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-CSRF-Token': csrfToken,
+      },
+    });
+  } catch {
+    // fallback silencioso
+  }
+}
+
+export async function fetchStaffLogsApi(force = false): Promise<StaffLogsData> {
   const response = await fetch(force ? '/api/staff-logs?force=1' : '/api/staff-logs', {
     cache: 'no-store',
-    headers: { 'x-staff-key': staffKey },
+    credentials: 'include',
   });
-  if (response.status === 401) throw new Error('Chave da staff inválida.');
+  if (response.status === 401) throw new Error('Sessão administrativa expirada ou não autorizada.');
   if (response.status === 503) {
     throw new Error('O servidor do portal ainda não tem STAFF_API_KEY configurada no .env.');
   }
@@ -808,24 +873,25 @@ export interface RconActionResult {
   error?: string;
 }
 
-export async function checkRconStatusApi(staffKey: string): Promise<RconActionResult> {
+export async function checkRconStatusApi(): Promise<RconActionResult> {
   const res = await fetch('/api/rcon/status', {
     cache: 'no-store',
-    headers: { 'x-staff-key': staffKey },
+    credentials: 'include',
   });
   return (await res.json()) as RconActionResult;
 }
 
 export async function rconModerationApi(
-  staffKey: string,
+  csrfToken: string,
   action: 'ban' | 'unban' | 'kick',
   payload: { guid: string; durationSeconds?: number; reason?: string }
 ): Promise<RconActionResult> {
   const res = await fetch(`/api/rcon/${action}`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      'x-staff-key': staffKey,
+      'X-CSRF-Token': csrfToken,
     },
     body: JSON.stringify(payload),
   });
@@ -833,29 +899,27 @@ export async function rconModerationApi(
 }
 
 export async function rconAnnounceApi(
-  staffKey: string,
+  csrfToken: string,
   payload: { target: 'ALL' | 'UK' | 'RUS'; mode: 'BOTH' | 'POPUP' | 'CHAT'; message: string }
 ): Promise<RconActionResult> {
   const res = await fetch('/api/rcon/announce', {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      'x-staff-key': staffKey,
+      'X-CSRF-Token': csrfToken,
     },
     body: JSON.stringify(payload),
   });
   return (await res.json()) as RconActionResult;
 }
 
-export async function fetchStaffConsoleLogsApi(
-  staffKey: string,
-  force = false
-): Promise<StaffConsoleLogsData> {
+export async function fetchStaffConsoleLogsApi(force = false): Promise<StaffConsoleLogsData> {
   const response = await fetch(
     force ? '/api/staff/console-logs?force=1' : '/api/staff/console-logs',
     {
       cache: 'no-store',
-      headers: { 'x-staff-key': staffKey },
+      credentials: 'include',
     }
   );
   if (!response.ok) {
@@ -864,205 +928,103 @@ export async function fetchStaffConsoleLogsApi(
   return (await response.json()) as StaffConsoleLogsData;
 }
 
-function createInitialTickets(): SupportTicket[] {
-  return [
-    {
-      id: 'MCB-1041',
-      authorId: 'plr-demo-player',
-      authorNickname: 'Sgt_Viana',
-      authorFaction: 'UK — Ucrânia',
-      category: 'Denúncia de Jogador',
-      priority: 'Alta',
-      subject: 'Teamkill proposital na saída da Main Base',
-      reportedPlayer: 'RamboSemRadio',
-      evidenceUrl: 'https://clips.mcb.exemplo/tk-mainbase-01',
-      status: 'Em Atendimento',
-      assignedAdmin: 'Cmd_CarlosM',
-      createdAt: '05/12/2026, 14:18',
-      updatedAt: '05/12/2026, 14:32',
-      messages: [
-        {
-          id: 'tmsg-1',
-          senderNick: 'Sgt_Viana',
-          senderRole: 'player',
-          body: 'O jogador disparou RPG no nosso transporte saindo da Main Base em Orlivka. Tenho o clipe salvo.',
-          sentAt: '05/12/2026, 14:18',
-        },
-        {
-          id: 'tmsg-2',
-          senderNick: 'Cmd_CarlosM',
-          senderRole: 'admin',
-          body: 'Recebido! Já localizamos o log de TK dele na partida e estamos aplicando a punição.',
-          sentAt: '05/12/2026, 14:32',
-        },
-      ],
-    },
-    {
-      id: 'MCB-1042',
-      authorId: 'plr-4',
-      authorNickname: 'Cb_Moraes_BR',
-      authorFaction: 'UK — Ucrânia',
-      category: 'Bug / Problema Técnico',
-      priority: 'Média',
-      subject: 'Blindado Bradley travando na ponte do setor norte',
-      status: 'Aberto',
-      createdAt: '05/12/2026, 15:10',
-      updatedAt: '05/12/2026, 15:10',
-      messages: [
-        {
-          id: 'tmsg-3',
-          senderNick: 'Cb_Moraes_BR',
-          senderRole: 'player',
-          body: 'Ao cruzar a ponte de madeira perto do objetivo Ghost B, a esteira prende no meio do vão.',
-          sentAt: '05/12/2026, 15:10',
-        },
-      ],
-    },
-    {
-      id: 'MCB-1043',
-      authorId: 'plr-8',
-      authorNickname: 'Mercenario_Sul',
-      authorFaction: 'RUS — Rússia',
-      category: 'Dúvida / Suporte Geral',
-      priority: 'Baixa',
-      subject: 'Como registrar nosso clã na Temporada 04?',
-      status: 'Aberto',
-      createdAt: '05/12/2026, 15:45',
-      updatedAt: '05/12/2026, 15:45',
-      messages: [
-        {
-          id: 'tmsg-4',
-          senderNick: 'Mercenario_Sul',
-          senderRole: 'player',
-          body: 'Estamos com 12 operadores ativos no MCB e gostaríamos de cadastrar a tag oficial do esquadrão.',
-          sentAt: '05/12/2026, 15:45',
-        },
-      ],
-    },
-  ];
-}
-
-function readTicketsDb(): SupportTicket[] {
+export async function fetchSupportTickets(): Promise<SupportTicket[]> {
   try {
-    const raw = localStorage.getItem(STORAGE_TICKETS_KEY);
-    if (!raw) {
-      const seeded = createInitialTickets();
-      localStorage.setItem(STORAGE_TICKETS_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    return JSON.parse(raw) as SupportTicket[];
+    const res = await fetch('/api/tickets', {
+      cache: 'no-store',
+      credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { ok: boolean; tickets?: SupportTicket[] };
+    return json.ok && Array.isArray(json.tickets) ? json.tickets : [];
   } catch {
-    return createInitialTickets();
+    return [];
   }
 }
 
-function writeTicketsDb(tickets: SupportTicket[]): void {
-  localStorage.setItem(STORAGE_TICKETS_KEY, JSON.stringify(tickets));
-}
-
-export async function fetchSupportTickets(): Promise<SupportTicket[]> {
-  // TODO: Conectar com API de Tickets / Banco de Dados / Discord Bot
-  await delay(100);
-  return readTicketsDb();
-}
-
 export async function createSupportTicketApi(params: {
-  author: PlayerProfile;
+  csrfToken: string;
+  faction: string;
   category: TicketCategory;
-  priority: TicketPriority;
   subject: string;
   description: string;
   reportedPlayer?: string;
   evidenceUrl?: string;
 }): Promise<{ ticket: SupportTicket; tickets: SupportTicket[] }> {
-  // TODO: Conectar com API de Tickets (POST /api/tickets)
-  await delay(150);
-  const tickets = readTicketsDb();
-  const nowStr = formatCurrentTimestamp();
-  const nextNumber = 1044 + tickets.length;
-  const newTicket: SupportTicket = {
-    id: `MCB-${nextNumber}`,
-    authorId: params.author.id,
-    authorNickname: params.author.nickname,
-    authorFaction: params.author.faction,
-    category: params.category,
-    priority: params.priority,
-    subject: params.subject.trim(),
-    reportedPlayer: params.reportedPlayer?.trim() || undefined,
-    evidenceUrl: params.evidenceUrl?.trim() || undefined,
-    status: 'Aberto',
-    createdAt: nowStr,
-    updatedAt: nowStr,
-    messages: [
-      {
-        id: `tmsg-${Date.now()}`,
-        senderNick: params.author.nickname,
-        senderRole: params.author.role,
-        body: params.description.trim(),
-        sentAt: nowStr,
-      },
-    ],
+  const res = await fetch('/api/tickets', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': params.csrfToken,
+    },
+    body: JSON.stringify({
+      category: params.category,
+      subject: params.subject.trim(),
+      description: params.description.trim(),
+      reportedPlayer: params.reportedPlayer?.trim() || undefined,
+      evidenceUrl: params.evidenceUrl?.trim() || undefined,
+      faction: params.faction,
+    }),
+  });
+  const json = (await res.json()) as {
+    ok: boolean;
+    ticket?: SupportTicket;
+    tickets?: SupportTicket[];
+    error?: string;
   };
-  const updated = [newTicket, ...tickets];
-  writeTicketsDb(updated);
-  return { ticket: newTicket, tickets: updated };
+  if (!res.ok || !json.ok || !json.ticket) {
+    throw new Error(json.error || 'Falha ao criar ticket.');
+  }
+  return { ticket: json.ticket, tickets: json.tickets || [] };
 }
 
 export async function replySupportTicketApi(params: {
+  csrfToken: string;
   ticketId: string;
-  sender: PlayerProfile;
   body: string;
 }): Promise<SupportTicket[]> {
-  // TODO: Conectar com API de Tickets (POST /api/tickets/:id/messages)
-  await delay(120);
-  const tickets = readTicketsDb();
-  const nowStr = formatCurrentTimestamp();
-  const updated = tickets.map((t) => {
-    if (t.id !== params.ticketId) return t;
-    const nextStatus: TicketStatus =
-      params.sender.role === 'admin' && t.status === 'Aberto' ? 'Em Atendimento' : t.status;
-    return {
-      ...t,
-      status: nextStatus,
-      assignedAdmin:
-        params.sender.role === 'admin' ? t.assignedAdmin || params.sender.nickname : t.assignedAdmin,
-      updatedAt: nowStr,
-      messages: [
-        ...t.messages,
-        {
-          id: `tmsg-${Date.now()}`,
-          senderNick: params.sender.nickname,
-          senderRole: params.sender.role,
-          body: params.body.trim(),
-          sentAt: nowStr,
-        },
-      ],
-    };
+  const res = await fetch('/api/tickets/reply', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': params.csrfToken,
+    },
+    body: JSON.stringify({
+      ticketId: params.ticketId,
+      body: params.body.trim(),
+    }),
   });
-  writeTicketsDb(updated);
-  return updated;
+  const json = (await res.json()) as { ok: boolean; tickets?: SupportTicket[]; error?: string };
+  if (!res.ok || !json.ok) {
+    throw new Error(json.error || 'Falha ao enviar resposta no ticket.');
+  }
+  return json.tickets || [];
 }
 
 export async function updateSupportTicketStatusApi(params: {
+  csrfToken: string;
   ticketId: string;
   status: TicketStatus;
-  adminNick: string;
 }): Promise<SupportTicket[]> {
-  // TODO: Conectar com API de Tickets (PATCH /api/tickets/:id)
-  await delay(120);
-  const tickets = readTicketsDb();
-  const nowStr = formatCurrentTimestamp();
-  const updated = tickets.map((t) => {
-    if (t.id !== params.ticketId) return t;
-    return {
-      ...t,
+  const res = await fetch('/api/tickets/status', {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': params.csrfToken,
+    },
+    body: JSON.stringify({
+      ticketId: params.ticketId,
       status: params.status,
-      assignedAdmin: t.assignedAdmin || params.adminNick,
-      updatedAt: nowStr,
-    };
+    }),
   });
-  writeTicketsDb(updated);
-  return updated;
+  const json = (await res.json()) as { ok: boolean; tickets?: SupportTicket[]; error?: string };
+  if (!res.ok || !json.ok) {
+    throw new Error(json.error || 'Falha ao atualizar status do ticket.');
+  }
+  return json.tickets || [];
 }
 
 export async function fetchOAuthProvidersStatus(): Promise<OAuthProvidersStatus | null> {
@@ -1077,12 +1039,25 @@ export async function fetchOAuthProvidersStatus(): Promise<OAuthProvidersStatus 
 
 export async function exchangeOAuthTicket(
   ticket: string
-): Promise<{ ok: boolean; profile?: ExternalAuthProfile; error?: string }> {
+): Promise<{
+  ok: boolean;
+  profile?: ExternalAuthProfile;
+  user?: ServerSessionUser;
+  csrfToken?: string;
+  error?: string;
+}> {
   try {
     const res = await fetch(`/api/auth/exchange?ticket=${encodeURIComponent(ticket)}`, {
       cache: 'no-store',
+      credentials: 'include',
     });
-    return (await res.json()) as { ok: boolean; profile?: ExternalAuthProfile; error?: string };
+    return (await res.json()) as {
+      ok: boolean;
+      profile?: ExternalAuthProfile;
+      user?: ServerSessionUser;
+      csrfToken?: string;
+      error?: string;
+    };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Erro ao validar sessão.' };
   }
@@ -1155,17 +1130,17 @@ export function getPlayerAccountKey(user: PlayerProfile): string {
 }
 
 export async function requestPlayerLinkCodeApi(
-  user: PlayerProfile
+  csrfToken: string
 ): Promise<PlayerLinkCodeResponse> {
   try {
     const res = await fetch('/api/player/link-code', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        accountKey: getPlayerAccountKey(user),
-        provider: user.authProvider || 'local',
-        providerId: user.steamId || user.discordId || user.id,
-      }),
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify({}),
     });
     return (await res.json()) as PlayerLinkCodeResponse;
   } catch (err) {
@@ -1174,21 +1149,18 @@ export async function requestPlayerLinkCodeApi(
 }
 
 export async function syncPlayerWithServerApi(
-  user: PlayerProfile,
+  csrfToken: string,
   force = false
 ): Promise<PlayerGameSyncData> {
   try {
     const res = await fetch('/api/player/sync', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        accountKey: getPlayerAccountKey(user),
-        provider: user.authProvider || 'local',
-        providerId: user.steamId || user.discordId || user.id,
-        steamId: user.steamId,
-        discordId: user.discordId,
-        force,
-      }),
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify({ force }),
     });
     return (await res.json()) as PlayerGameSyncData;
   } catch (err) {

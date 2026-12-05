@@ -19,5 +19,6 @@ out/
 npm-debug.log*
 .mcb-crash-reports.json
 .mcb-player-links.json
+.mcb-tickets.json
 Thumbs.db
 .DS_Store

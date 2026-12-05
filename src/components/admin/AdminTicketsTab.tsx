@@ -260,12 +260,13 @@ export const AdminTicketsTab: React.FC<AdminTicketsTabProps> = ({ embedded = fal
                       <strong>{activeTicket.reportedPlayer}</strong>
                     </div>
                   )}
-                  {activeTicket.evidenceUrl && (
+                  {activeTicket.evidenceUrl &&
+                    /^https?:\/\//i.test(activeTicket.evidenceUrl) && (
                     <div className="sm:col-span-2">
                       <a
                         href={activeTicket.evidenceUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[#06B6D4] hover:underline"
                       >
                         <ExternalLink className="w-3.5 h-3.5" /> Abrir link de prova anexado
