@@ -71,8 +71,8 @@ export const HomeTab: React.FC = () => {
 
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
               Bem-vindo ao portal oficial do <strong className="text-white">MCB — Modern Conflict Brasil</strong>.
-              Integre esquadrões coordenados de até 100 operadores no front do Leste Europeu, opere
-              blindados Bradley, Leopard 2A6 e T-90M, construa FOBs nas trincheiras do Donbas e
+              Integre esquadrões coordenados de até 128 operadores no front do Leste Europeu, opere
+              blindados Bradley, Abrams e T-90M, construa FOBs nas trincheiras do Donbas e
               evolua sua patente militar.
             </p>
 
