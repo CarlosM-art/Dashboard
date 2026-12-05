@@ -1061,6 +1061,24 @@ export async function updateSupportTicketStatusApi(params: {
   return updated;
 }
 
+export async function updatePlayerFavoriteWeapon(
+  playerId: string,
+  favoriteWeapon: string
+): Promise<{
+  updatedUser: PlayerProfile;
+  db: PersistedPortalDatabase;
+}> {
+  await delay(100);
+  const db = readDatabase();
+  const user = db.players.find((p) => p.id === playerId);
+  if (!user) {
+    throw new Error('Operador não encontrado para atualizar arma favorita.');
+  }
+  user.favoriteWeapon = favoriteWeapon;
+  writeDatabase(db);
+  return { updatedUser: { ...user }, db };
+}
+
 export async function resetSimulationState(): Promise<{
   db: PersistedPortalDatabase;
   currentUser: PlayerProfile | null;

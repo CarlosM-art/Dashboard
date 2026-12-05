@@ -18,6 +18,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useServer } from '../../context/ServerContext';
+import { WEAPONS_DATA } from '../../data/portalContent';
 import {
   BADGE_CATALOG,
   calculateKdRatio,
@@ -79,8 +80,10 @@ const RARITY_STYLES: Record<
 };
 
 export const PlayerDashboard: React.FC = () => {
-  const { currentUser, handleSimulateMatch, setActiveTab } = useServer();
+  const { currentUser, handleSimulateMatch, handleUpdateFavoriteWeapon, setActiveTab } =
+    useServer();
   const [simulating, setSimulating] = useState(false);
+  const [savingWeapon, setSavingWeapon] = useState(false);
   const [lastMatchReport, setLastMatchReport] = useState<SimulatedMatchSummary | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<BadgeDefinition>(BADGE_CATALOG[0]);
 
@@ -105,6 +108,18 @@ export const PlayerDashboard: React.FC = () => {
   const lockedBadges = BADGE_CATALOG.filter(
     (b) => !currentUser.unlockedBadgeIds.includes(b.id)
   );
+
+  const favoriteWeaponSpec =
+    WEAPONS_DATA.find((w) => w.name === currentUser.favoriteWeapon) ?? WEAPONS_DATA[0];
+
+  const onFavoriteWeaponChange = async (weaponName: string) => {
+    setSavingWeapon(true);
+    try {
+      await handleUpdateFavoriteWeapon(weaponName);
+    } finally {
+      setSavingWeapon(false);
+    }
+  };
 
   const onSimulateClick = async () => {
     setSimulating(true);
@@ -163,6 +178,11 @@ export const PlayerDashboard: React.FC = () => {
                 </span>
                 <span className="text-slate-500">•</span>
                 <span className="text-slate-300">{currentUser.faction}</span>
+                <span className="text-slate-500 hidden sm:inline">•</span>
+                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#06B6D4]">
+                  <Crosshair className="w-3.5 h-3.5" />
+                  Arma Favorita: <strong className="text-white">{currentUser.favoriteWeapon}</strong>
+                </span>
                 <span className="text-slate-500 hidden sm:inline">•</span>
                 <span className="font-mono text-xs text-slate-400">
                   Alistado em {currentUser.accountCreatedAt}
@@ -361,17 +381,138 @@ export const PlayerDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="hud-card rounded-lg p-5">
-            <div className="flex items-center justify-between text-slate-400 text-xs font-mono uppercase">
-              <span>Arma Mais Utilizada</span>
-              <Swords className="w-4 h-4 text-[#06B6D4]" />
+          <div className="hud-card rounded-lg p-5 border-[#F59E0B]/40 bg-gradient-to-br from-[#141920] to-[#F59E0B]/5">
+            <div className="flex items-center justify-between text-slate-300 text-xs font-mono uppercase">
+              <span>Arma Favorita</span>
+              <Swords className="w-4 h-4 text-[#F59E0B]" />
             </div>
             <div className="font-display font-bold text-xl text-white mt-2 truncate">
               {currentUser.favoriteWeapon}
             </div>
-            <div className="font-mono text-xs text-[#06B6D4] mt-1.5">
+            <div className="font-mono text-xs text-[#F59E0B] mt-1.5">
               {currentUser.favoriteWeaponKills} abates registrados com este armamento
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ARMA FAVORITA DO OPERADOR (LOADOUT PRINCIPAL) */}
+      <section className="hud-card hud-corners rounded-lg p-6 border-[#06B6D4]/40 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#232B35] pb-4">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-[#06B6D4] flex items-center gap-2">
+              <Crosshair className="w-4 h-4 text-[#F59E0B]" /> ARMAMENTO PRINCIPAL DO OPERADOR
+            </div>
+            <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mt-0.5">
+              ARMA FAVORITA: <span className="text-[#F59E0B]">{currentUser.favoriteWeapon}</span>
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label
+              htmlFor="favorite-weapon-select"
+              className="font-mono text-[11px] uppercase text-slate-400"
+            >
+              Alterar Arma Favorita:
+            </label>
+            <select
+              id="favorite-weapon-select"
+              disabled={savingWeapon}
+              value={currentUser.favoriteWeapon}
+              onChange={(e) => onFavoriteWeaponChange(e.target.value)}
+              className="px-3 py-2 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#F59E0B] focus:outline-none text-xs sm:text-sm text-white font-medium disabled:opacity-60"
+            >
+              {WEAPONS_DATA.map((w) => (
+                <option key={w.id} value={w.name}>
+                  {w.name} ({w.caliber})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setActiveTab('weapons')}
+              className="px-3 py-2 rounded bg-[#141920] hover:bg-[#1A212B] border border-[#232B35] hover:border-[#06B6D4] font-mono text-xs text-[#06B6D4] transition-colors"
+            >
+              Ver Arsenal Completo
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              <span className="px-2.5 py-0.5 rounded bg-[#4B6B43]/25 border border-[#4B6B43] text-emerald-300">
+                {favoriteWeaponSpec.category}
+              </span>
+              <span className="px-2.5 py-0.5 rounded bg-[#0B0E11] border border-[#232B35] text-[#06B6D4]">
+                {favoriteWeaponSpec.caliber}
+              </span>
+              <span className="px-2.5 py-0.5 rounded bg-[#0B0E11] border border-[#232B35] text-slate-300">
+                {favoriteWeaponSpec.origin}
+              </span>
+            </div>
+
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {favoriteWeaponSpec.description}
+            </p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 font-mono text-xs">
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-2.5">
+                <div className="text-[10px] text-slate-500 uppercase">Abates</div>
+                <div className="text-base font-bold text-[#F59E0B] mt-0.5">
+                  {currentUser.favoriteWeaponKills}
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-2.5">
+                <div className="text-[10px] text-slate-500 uppercase">Cadência</div>
+                <div className="text-base font-bold text-white mt-0.5">
+                  {favoriteWeaponSpec.fireRateRpm} RPM
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-2.5">
+                <div className="text-[10px] text-slate-500 uppercase">Alcance Efetivo</div>
+                <div className="text-base font-bold text-[#06B6D4] mt-0.5">
+                  {favoriteWeaponSpec.effectiveRangeM}m
+                </div>
+              </div>
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded p-2.5">
+                <div className="text-[10px] text-slate-500 uppercase">Carregador</div>
+                <div className="text-xs font-semibold text-slate-200 mt-1 truncate">
+                  {favoriteWeaponSpec.magazine}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[#0B0E11] border border-[#232B35] rounded-lg p-4 space-y-3 font-mono text-xs">
+            <div className="text-[10px] uppercase tracking-wider text-slate-400">
+              Perfil Balístico
+            </div>
+            {(
+              [
+                { label: 'Dano', value: favoriteWeaponSpec.stats.damage, color: 'bg-[#EF4444]' },
+                { label: 'Cadência', value: favoriteWeaponSpec.stats.fireRate, color: 'bg-[#F59E0B]' },
+                { label: 'Alcance', value: favoriteWeaponSpec.stats.range, color: 'bg-[#06B6D4]' },
+                {
+                  label: 'Controle de Recuo',
+                  value: favoriteWeaponSpec.stats.recoilControl,
+                  color: 'bg-[#4B6B43]',
+                },
+              ] as const
+            ).map((bar) => (
+              <div key={bar.label} className="space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-slate-300">{bar.label}</span>
+                  <span className="text-white font-semibold">{bar.value}/100</span>
+                </div>
+                <div className="h-2 rounded-full bg-[#141920] border border-[#232B35] overflow-hidden">
+                  <div
+                    className={`h-full ${bar.color} transition-all duration-300`}
+                    style={{ width: `${bar.value}%` }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>

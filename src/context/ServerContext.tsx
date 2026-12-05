@@ -20,6 +20,7 @@ import {
   simulateCombatMatch,
   unbanOperatorByAdmin,
   updateActiveServerMap,
+  updatePlayerFavoriteWeapon,
   updateSupportTicketStatusApi,
 } from '../services/serverApi';
 import type { RconActionResult } from '../services/serverApi';
@@ -105,6 +106,7 @@ interface ServerContextValue {
   ) => Promise<void>;
   handleLogout: () => Promise<void>;
   handleSimulateMatch: () => Promise<SimulatedMatchSummary | null>;
+  handleUpdateFavoriteWeapon: (weaponName: string) => Promise<void>;
   handleBanPlayer: (
     targetPlayerId: string,
     reason: string,
@@ -597,6 +599,21 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [currentUser, pushToast]
   );
 
+  const handleUpdateFavoriteWeapon = useCallback(
+    async (weaponName: string) => {
+      if (!currentUser || !weaponName.trim()) return;
+      const { updatedUser, db } = await updatePlayerFavoriteWeapon(currentUser.id, weaponName);
+      setCurrentUser(updatedUser);
+      setPlayers(db.players);
+      pushToast({
+        type: 'success',
+        title: 'Arma Favorita Atualizada',
+        message: `${weaponName} definida como armamento principal do seu perfil.`,
+      });
+    },
+    [currentUser, pushToast]
+  );
+
   const handleUpdateTicketStatus = useCallback(
     async (ticketId: string, status: TicketStatus) => {
       if (!currentUser || currentUser.role !== 'admin') return;
@@ -656,6 +673,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         handleRegister,
         handleLogout,
         handleSimulateMatch,
+        handleUpdateFavoriteWeapon,
         handleBanPlayer,
         handleUnbanPlayer,
         handleChangeMap,
