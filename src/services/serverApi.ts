@@ -822,6 +822,21 @@ export async function rconModerationApi(
   return (await res.json()) as RconActionResult;
 }
 
+export async function rconAnnounceApi(
+  staffKey: string,
+  payload: { target: 'ALL' | 'UK' | 'RUS'; mode: 'BOTH' | 'POPUP' | 'CHAT'; message: string }
+): Promise<RconActionResult> {
+  const res = await fetch('/api/rcon/announce', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-staff-key': staffKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  return (await res.json()) as RconActionResult;
+}
+
 export async function resetSimulationState(): Promise<{
   db: PersistedPortalDatabase;
   currentUser: PlayerProfile | null;

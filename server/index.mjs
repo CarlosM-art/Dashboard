@@ -9,6 +9,7 @@ import {
   rconBanPlayer,
   rconUnbanPlayer,
   rconKickPlayer,
+  rconSendAnnouncement,
 } from './rconClient.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -122,6 +123,12 @@ const server = http.createServer(async (req, res) => {
       result = await rconUnbanPlayer({ guid: String(body.guid || '') });
     } else if (url.pathname === '/api/rcon/kick') {
       result = await rconKickPlayer({ guid: String(body.guid || '') });
+    } else if (url.pathname === '/api/rcon/announce') {
+      result = await rconSendAnnouncement({
+        target: String(body.target || 'ALL'),
+        mode: String(body.mode || 'BOTH'),
+        message: String(body.message || ''),
+      });
     }
     res.writeHead(result.ok ? 200 : 502, headers);
     res.end(JSON.stringify(result));

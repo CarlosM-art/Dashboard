@@ -9,6 +9,7 @@ import {
   loginAsDemoAccount,
   loginWithCredentials,
   logoutCurrentSession,
+  rconAnnounceApi,
   rconModerationApi,
   registerOperatorAccount,
   resetSimulationState,
@@ -56,6 +57,11 @@ interface ServerContextValue {
     action: 'ban' | 'unban' | 'kick',
     payload: { guid: string; playerName: string; durationSeconds?: number; reason?: string }
   ) => Promise<RconActionResult>;
+  sendRconAnnouncement: (payload: {
+    target: 'ALL' | 'UK' | 'RUS';
+    mode: 'BOTH' | 'POPUP' | 'CHAT';
+    message: string;
+  }) => Promise<RconActionResult>;
   serverStatus: ServerLiveStatus | null;
   players: PlayerProfile[];
   currentUser: PlayerProfile | null;
@@ -268,6 +274,34 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.clearInterval(id);
     };
   }, [currentUser?.role, staffKey, lockStaffLogs]);
+
+  const sendRconAnnouncement = useCallback(
+    async (payload: {
+      target: 'ALL' | 'UK' | 'RUS';
+      mode: 'BOTH' | 'POPUP' | 'CHAT';
+      message: string;
+    }): Promise<RconActionResult> => {
+      if (!staffKey) {
+        return { ok: false, error: 'Desbloqueie a chave da staff primeiro.' };
+      }
+      const res = await rconAnnounceApi(staffKey, payload);
+      if (res.ok) {
+        pushToast({
+          type: 'success',
+          title: `Aviso enviado In-Game (${payload.target})`,
+          message: res.response || payload.message,
+        });
+      } else {
+        pushToast({
+          type: 'warning',
+          title: 'Não foi possível enviar o aviso via RCON',
+          message: res.error || 'O servidor não respondeu na porta RCON.',
+        });
+      }
+      return res;
+    },
+    [staffKey, pushToast]
+  );
 
   const setActiveTab = useCallback(
     (tab: PortalTab) => {
@@ -490,6 +524,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         rconStatus,
         checkRconStatus,
         executeRconAction,
+        sendRconAnnouncement,
         serverStatus,
         players,
         currentUser,

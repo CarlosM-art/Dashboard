@@ -6,9 +6,11 @@ import {
   Copy,
   Filter,
   MapPin,
+  Megaphone,
   Radio,
   RefreshCw,
   Search,
+  Send,
   ShieldAlert,
   Unlock,
   UserX,
@@ -48,8 +50,14 @@ export const AdminPanel: React.FC = () => {
     rconStatus,
     checkRconStatus,
     executeRconAction,
+    sendRconAnnouncement,
     pushToast,
   } = useServer();
+
+  const [announceTarget, setAnnounceTarget] = useState<'ALL' | 'UK' | 'RUS'>('ALL');
+  const [announceMode, setAnnounceMode] = useState<'BOTH' | 'POPUP' | 'CHAT'>('BOTH');
+  const [announceMessage, setAnnounceMessage] = useState('');
+  const [sendingAnnounce, setSendingAnnounce] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | PlayerStatus>('all');
@@ -167,6 +175,24 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
+  const handleSendBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!announceMessage.trim()) return;
+    setSendingAnnounce(true);
+    try {
+      const res = await sendRconAnnouncement({
+        target: announceTarget,
+        mode: announceMode,
+        message: announceMessage.trim(),
+      });
+      if (res.ok) {
+        setAnnounceMessage('');
+      }
+    } finally {
+      setSendingAnnounce(false);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       {/* Cabeçalho Administrativo */}
@@ -253,6 +279,125 @@ export const AdminPanel: React.FC = () => {
             Testar RCON
           </button>
         </div>
+
+        {/* PAINEL DE ENVIO DE AVISO IN-GAME VIA RCON */}
+        <section className="hud-card rounded-lg p-6 border-[#06B6D4]/40 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div className="font-mono text-xs uppercase tracking-widest text-[#06B6D4] flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-[#F59E0B]" /> TRANSMISSÃO REMOTA PARA OS JOGADORES
+              </div>
+              <h2 className="font-display font-bold text-2xl text-white mt-0.5">
+                ENVIAR AVISO IN-GAME (SEM ENTRAR NO SERVIDOR)
+              </h2>
+            </div>
+            <span className="font-mono text-[11px] text-slate-400">
+              Script Enfusion: <code className="text-[#06B6D4]">enfusion/MCB_RconAnnounceCommand.c</code>
+            </span>
+          </div>
+
+          <form onSubmit={handleSendBroadcast} className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Alvo */}
+              <div className="flex items-center gap-1.5 bg-[#0B0E11] p-1 rounded border border-[#232B35]">
+                <span className="font-mono text-[10px] uppercase text-slate-500 px-2">Alvo:</span>
+                {(
+                  [
+                    { id: 'ALL', label: 'Todos' },
+                    { id: 'UK', label: 'Só UK' },
+                    { id: 'RUS', label: 'Só RUS' },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setAnnounceTarget(t.id)}
+                    className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
+                      announceTarget === t.id
+                        ? t.id === 'RUS'
+                          ? 'bg-[#EF4444]/30 text-red-200 border border-[#EF4444]'
+                          : t.id === 'UK'
+                          ? 'bg-sky-500/30 text-sky-200 border border-sky-400'
+                          : 'bg-[#4B6B43] text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Modo de Exibição */}
+              <div className="flex items-center gap-1.5 bg-[#0B0E11] p-1 rounded border border-[#232B35]">
+                <span className="font-mono text-[10px] uppercase text-slate-500 px-2">Exibir:</span>
+                {(
+                  [
+                    { id: 'BOTH', label: 'Pop-up + Chat' },
+                    { id: 'POPUP', label: 'Só Pop-up na Tela' },
+                    { id: 'CHAT', label: 'Só Chat' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setAnnounceMode(m.id)}
+                    className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
+                      announceMode === m.id
+                        ? 'bg-[#1A212B] text-[#06B6D4] border border-[#06B6D4]/50'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Atalhos Rápidos */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-mono text-slate-500 uppercase">Modelos rápidos:</span>
+              {[
+                'ATENÇÃO: Proibido atacar ou campar a Main Base inimiga (sujeito a banimento).',
+                'EVENTO OFICIAL MCB começando em breve! Organizem seus esquadrões no rádio.',
+                'AVISO: Reinício programado do servidor em 10 minutos para manutenção.',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setAnnounceMessage(preset)}
+                  className="px-2.5 py-1 rounded bg-[#0B0E11] hover:bg-[#1A212B] border border-[#232B35] text-slate-300 hover:text-white truncate max-w-[260px]"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1 relative">
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={announceMessage}
+                  onChange={(e) => setAnnounceMessage(e.target.value)}
+                  placeholder="Digite o aviso para aparecer na tela/chat dos jogadores in-game..."
+                  className="w-full px-3.5 py-2.5 pr-16 rounded bg-[#0B0E11] border border-[#232B35] focus:border-[#06B6D4] focus:outline-none text-sm text-white"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] text-slate-500">
+                  {announceMessage.length}/200
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={sendingAnnounce || !announceMessage.trim()}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-[#4B6B43] hover:bg-[#5B8052] disabled:opacity-50 text-white text-sm font-semibold border border-[#5B8052] shrink-0 transition-colors"
+              >
+                <Send className="w-4 h-4" />
+                {sendingAnnounce ? 'Enviando...' : 'Enviar Aviso In-Game'}
+              </button>
+            </div>
+          </form>
+        </section>
 
         {/* KPIs REAIS DO SERVIDOR */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 font-mono">

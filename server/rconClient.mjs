@@ -171,3 +171,18 @@ export async function rconKickPlayer({ guid }) {
   }
   return sendRconCommand(`kick ${guid.trim()}`);
 }
+
+export async function rconSendAnnouncement({ target = 'ALL', mode = 'BOTH', message }) {
+  const cleanTarget = ['ALL', 'UK', 'RUS'].includes(String(target).toUpperCase())
+    ? String(target).toUpperCase()
+    : 'ALL';
+  const cleanMode = ['BOTH', 'POPUP', 'CHAT'].includes(String(mode).toUpperCase())
+    ? String(mode).toUpperCase()
+    : 'BOTH';
+  const cleanMsg = sanitizeText(message, 200).replace(/\|/g, '-');
+  if (!cleanMsg) {
+    return { ok: false, error: 'Digite uma mensagem para enviar aos jogadores.' };
+  }
+  // Comando escutado pelo script Enfusion MCB_RconAnnounceCommand.c no servidor
+  return sendRconCommand(`mcb_announce ${cleanTarget}|${cleanMode}|${cleanMsg}`);
+}

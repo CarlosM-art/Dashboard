@@ -10,6 +10,7 @@ import {
   rconBanPlayer,
   rconUnbanPlayer,
   rconKickPlayer,
+  rconSendAnnouncement,
 } from './server/rconClient.mjs';
 
 interface MiddlewareReq {
@@ -125,6 +126,18 @@ function mcbLiveTelemetryPlugin(): Plugin {
       if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST.' });
       const body = await readJsonBody(req);
       const result = await rconKickPlayer({ guid: String(body.guid || '') });
+      sendJson(res, result.ok ? 200 : 502, result);
+    });
+
+    middlewares.use('/api/rcon/announce', async (req, res) => {
+      if (!requireStaffAuth(req, res)) return;
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST.' });
+      const body = await readJsonBody(req);
+      const result = await rconSendAnnouncement({
+        target: String(body.target || 'ALL'),
+        mode: String(body.mode || 'BOTH'),
+        message: String(body.message || ''),
+      });
       sendJson(res, result.ok ? 200 : 502, result);
     });
   };
