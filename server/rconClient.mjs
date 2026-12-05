@@ -172,17 +172,21 @@ export async function rconKickPlayer({ guid }) {
   return sendRconCommand(`kick ${guid.trim()}`);
 }
 
-export async function rconSendAnnouncement({ target = 'ALL', mode = 'BOTH', message }) {
+export async function rconSendAnnouncement({ target = 'ALL', message }) {
   const cleanTarget = ['ALL', 'UK', 'RUS'].includes(String(target).toUpperCase())
     ? String(target).toUpperCase()
     : 'ALL';
-  const cleanMode = ['BOTH', 'POPUP', 'CHAT'].includes(String(mode).toUpperCase())
-    ? String(mode).toUpperCase()
-    : 'BOTH';
-  const cleanMsg = sanitizeText(message, 200).replace(/\|/g, '-');
+  const cleanMsg = sanitizeText(message, 200);
   if (!cleanMsg) {
     return { ok: false, error: 'Digite uma mensagem para enviar aos jogadores.' };
   }
-  // Comando escutado pelo script Enfusion MCB_RconAnnounceCommand.c no servidor
-  return sendRconCommand(`mcb_announce ${cleanTarget}|${cleanMode}|${cleanMsg}`);
+
+  // Usa os comandos nativos do mod GM_Tools já ativo no servidor (pop-up + som in-game)
+  if (cleanTarget === 'UK') {
+    return sendRconCommand(`warnfaction US ${cleanMsg}`);
+  }
+  if (cleanTarget === 'RUS') {
+    return sendRconCommand(`warnfaction USSR ${cleanMsg}`);
+  }
+  return sendRconCommand(`warnall ${cleanMsg}`);
 }
