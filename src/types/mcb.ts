@@ -104,6 +104,40 @@ export interface LiveKillfeedData {
   recentKills: LiveKillEvent[];
 }
 
+export interface OfficialBanRecord {
+  guid: string;
+  playerName: string;
+  reason: string;
+  bannedBy: string;
+  bannedAt: string;
+  duration: string;
+  source: 'CGG' | 'SAT' | 'CGG + SAT';
+}
+
+export interface OfficialServerPlayer {
+  guid: string | null;
+  beGuid: string | null;
+  nickname: string;
+  factionCode: string;
+  kills: number;
+  deaths: number;
+  teamkills: number;
+  status: 'online' | 'offline' | 'banned';
+  lastSeenTime: string;
+  ban: OfficialBanRecord | null;
+}
+
+export interface OfficialModerationLog {
+  id: string;
+  timestamp: string;
+  adminNick: string;
+  actionType: string;
+  targetNick: string;
+  targetGuid: string | null;
+  reason: string;
+  duration?: string;
+}
+
 export interface StaffLogsData {
   error?: string;
   syncedAt?: string;
@@ -111,6 +145,9 @@ export interface StaffLogsData {
   connectionLogs: PlayerConnectionLog[];
   sessionPlayers: SessionRosterPlayer[];
   chatMessages: LiveChatMessage[];
+  officialPlayers?: OfficialServerPlayer[];
+  officialBans?: OfficialBanRecord[];
+  officialModerationLogs?: OfficialModerationLog[];
 }
 
 export interface BanDetails {

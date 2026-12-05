@@ -57,6 +57,22 @@ function utcTimeToBrasilia(utcTimeStr) {
   return `${String(brtHour).padStart(2, '0')}:${parts[1]}:${parts[2]}`;
 }
 
+function formatUnixBrasilia(unixSeconds) {
+  if (!unixSeconds || unixSeconds <= 0) return null;
+  try {
+    return new Date(unixSeconds * 1000).toLocaleString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return null;
+  }
+}
+
 function normalizeFaction(rawFaction) {
   const code = (rawFaction || '').toUpperCase();
   if (
@@ -439,7 +455,17 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
     })
     .reverse();
 
-  const sessionPlayers = Array.from(sessionRosterMap.values()).sort((a, b) => {
+  const sessionPlayers = Array.from(sessionRosterMap.values()).map((sp) => {
+    const pStats = sp.bohemiaGuid ? playerStatsMap.get(sp.bohemiaGuid) : null;
+    const fac = sp.bohemiaGuid ? factionByUuid.get(sp.bohemiaGuid) : null;
+    return {
+      ...sp,
+      factionCode: fac?.code || pStats?.factionCode || 'NONE',
+      kills: pStats?.kills ?? 0,
+      deaths: pStats?.deaths ?? 0,
+      teamkills: pStats?.teamkills ?? 0,
+    };
+  }).sort((a, b) => {
     if (a.status !== b.status) return a.status === 'online' ? -1 : 1;
     return b.lastSeenTime.localeCompare(a.lastSeenTime);
   });
@@ -613,8 +639,239 @@ export async function getLiveKillfeed(force = false) {
   return publicData;
 }
 
+let cachedAdminFiles = null;
+let cachedAdminFilesAt = 0;
+const ADMIN_FILES_CACHE_TTL_MS = 15000;
+
+async function readRazeTextGet(baseApiUrl, apiKey, filePath) {
+  const res = await fetch(
+    `${baseApiUrl}/files/contents?file=${encodeURIComponent(filePath)}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'text/plain' },
+    }
+  );
+  if (!res.ok) return null;
+  return res.text();
+}
+
+async function fetchOfficialAdminFilesReadOnly(force = false) {
+  const now = Date.now();
+  if (!force && cachedAdminFiles && now - cachedAdminFilesAt < ADMIN_FILES_CACHE_TTL_MS) {
+    return cachedAdminFiles;
+  }
+
+  loadLocalEnv();
+  const panelUrl = (process.env.RAZEHOST_PANEL_URL || 'https://painel.razehost.com.br').replace(
+    /\/+$/,
+    ''
+  );
+  const serverId = process.env.RAZEHOST_SERVER_ID || '758ff45d';
+  const apiKey = process.env.RAZEHOST_API_KEY;
+  if (!apiKey || apiKey === 'COLE_SUA_CHAVE_PTLC_AQUI') {
+    return { bans: [], moderationHistory: [], onlineMap: {} };
+  }
+
+  const baseApiUrl = `${panelUrl}/api/client/servers/${serverId}`;
+
+  // Leituras estritamente GET (somente leitura)
+  const [cggBansRaw, cggHistRaw, satCfgRaw, satStatsRaw] = await Promise.all([
+    readRazeTextGet(baseApiUrl, apiKey, '/profile/profile/CGG_AdminTools/bans.json').catch(() => null),
+    readRazeTextGet(baseApiUrl, apiKey, '/profile/profile/CGG_AdminTools/moderation_history.json').catch(() => null),
+    readRazeTextGet(baseApiUrl, apiKey, '/profile/profile/ServerAdminTools_Config.json').catch(() => null),
+    readRazeTextGet(baseApiUrl, apiKey, '/profile/profile/ServerAdminTools_Stats.json').catch(() => null),
+  ]);
+
+  const bansByGuid = new Map();
+
+  // 1. CGG_AdminTools/bans.json
+  if (cggBansRaw) {
+    try {
+      const parsed = JSON.parse(cggBansRaw);
+      const list = Array.isArray(parsed.bans) ? parsed.bans : [];
+      for (const b of list) {
+        const guid = b.identityId || b.guid || '';
+        if (!guid) continue;
+        const expiresStr = b.expiresAtUnix > 0 ? `Até ${formatUnixBrasilia(b.expiresAtUnix)}` : 'Permanente';
+        bansByGuid.set(guid, {
+          guid,
+          playerName: b.playerName || 'Desconhecido',
+          reason: b.reason || 'Sem motivo registrado',
+          bannedBy: b.issuedByName || 'Staff MCB',
+          bannedAt: formatUnixBrasilia(b.issuedAtUnix) || '—',
+          duration: expiresStr,
+          source: 'CGG',
+        });
+      }
+    } catch {
+      // ignora erro de parse
+    }
+  }
+
+  // 2. ServerAdminTools_Config.json -> bans
+  if (satCfgRaw) {
+    try {
+      const parsed = JSON.parse(satCfgRaw);
+      const satBans = parsed.bans && typeof parsed.bans === 'object' ? parsed.bans : {};
+      for (const [guid, rawLabel] of Object.entries(satBans)) {
+        const label = String(rawLabel || '');
+        const dashIdx = label.lastIndexOf(' - ');
+        const playerName = dashIdx !== -1 ? label.slice(0, dashIdx).trim() : label.trim() || 'Desconhecido';
+        const bannedBy = dashIdx !== -1 ? label.slice(dashIdx + 3).trim() : 'ServerAdminTools';
+
+        if (bansByGuid.has(guid)) {
+          const existing = bansByGuid.get(guid);
+          existing.source = 'CGG + SAT';
+        } else {
+          bansByGuid.set(guid, {
+            guid,
+            playerName,
+            reason: 'Banimento ativo (ServerAdminTools)',
+            bannedBy,
+            bannedAt: '—',
+            duration: 'Permanente',
+            source: 'SAT',
+          });
+        }
+      }
+    } catch {
+      // ignora erro de parse
+    }
+  }
+
+  // 3. CGG_AdminTools/moderation_history.json
+  const ACTION_TYPES = {
+    1: 'AVISO',
+    2: 'KICK',
+    3: 'BAN',
+    4: 'UNBAN',
+  };
+  let moderationHistory = [];
+  if (cggHistRaw) {
+    try {
+      const parsed = JSON.parse(cggHistRaw);
+      const recs = Array.isArray(parsed.records) ? parsed.records : [];
+      // Deduplica registros duplicados gerados no mesmo segundo/alvo e pega os mais recentes
+      const seen = new Set();
+      moderationHistory = recs
+        .slice()
+        .reverse()
+        .filter((r) => {
+          const dedupeKey = `${r.identityId}-${r.actionType}-${r.issuedByName}-${Math.floor((r.issuedAtUnix || 0) / 10)}`;
+          if (seen.has(dedupeKey)) return false;
+          seen.add(dedupeKey);
+          return true;
+        })
+        .slice(0, 60)
+        .map((r) => ({
+          id: `cgg-hist-${r.id}`,
+          timestamp: formatUnixBrasilia(r.issuedAtUnix) || '—',
+          adminNick: r.issuedByName || 'Staff',
+          actionType: ACTION_TYPES[r.actionType] || `AÇÃO #${r.actionType}`,
+          targetNick: r.playerName || 'Desconhecido',
+          targetGuid: r.identityId || null,
+          reason: r.detailText || 'Sem detalhes',
+          duration: r.metaValue ? `${r.metaValue}h` : undefined,
+        }));
+    } catch {
+      // ignora erro de parse
+    }
+  }
+
+  // 4. ServerAdminTools_Stats.json -> connectedPlayers / players
+  let onlineMap = {};
+  if (satStatsRaw) {
+    try {
+      const parsed = JSON.parse(satStatsRaw);
+      if (parsed.players && typeof parsed.players === 'object') {
+        onlineMap = parsed.players;
+      } else if (parsed.connectedPlayers && typeof parsed.connectedPlayers === 'object') {
+        onlineMap = parsed.connectedPlayers;
+      }
+    } catch {
+      // ignora erro de parse
+    }
+  }
+
+  cachedAdminFiles = {
+    bans: Array.from(bansByGuid.values()),
+    moderationHistory,
+    onlineMap,
+  };
+  cachedAdminFilesAt = Date.now();
+  return cachedAdminFiles;
+}
+
 export async function getStaffLogs(force = false) {
-  const full = await getFullKillfeed(force);
+  const [full, adminFiles] = await Promise.all([
+    getFullKillfeed(force),
+    fetchOfficialAdminFilesReadOnly(force),
+  ]);
+
+  const bansByGuid = new Map(adminFiles.bans.map((b) => [b.guid, b]));
+  const rosterByGuid = new Map();
+
+  for (const sp of full.sessionPlayers ?? []) {
+    const key = sp.bohemiaGuid || sp.playerName;
+    const isOnlineInStats = sp.bohemiaGuid ? Boolean(adminFiles.onlineMap[sp.bohemiaGuid]) : false;
+    const banInfo = sp.bohemiaGuid ? bansByGuid.get(sp.bohemiaGuid) : null;
+    rosterByGuid.set(key, {
+      guid: sp.bohemiaGuid || null,
+      beGuid: sp.beGuid || null,
+      nickname: sp.playerName,
+      factionCode: sp.factionCode || 'NONE',
+      kills: sp.kills ?? 0,
+      deaths: sp.deaths ?? 0,
+      teamkills: sp.teamkills ?? 0,
+      status: banInfo ? 'banned' : isOnlineInStats || sp.status === 'online' ? 'online' : 'offline',
+      lastSeenTime: sp.lastSeenTime,
+      ban: banInfo || null,
+    });
+  }
+
+  // Garante jogadores presentes no ServerAdminTools_Stats.json
+  for (const [guid, name] of Object.entries(adminFiles.onlineMap)) {
+    if (!rosterByGuid.has(guid)) {
+      const banInfo = bansByGuid.get(guid) || null;
+      rosterByGuid.set(guid, {
+        guid,
+        beGuid: null,
+        nickname: String(name),
+        factionCode: 'NONE',
+        kills: 0,
+        deaths: 0,
+        teamkills: 0,
+        status: banInfo ? 'banned' : 'online',
+        lastSeenTime: 'Online',
+        ban: banInfo,
+      });
+    }
+  }
+
+  // Garante todos os banidos oficiais (CGG + SAT) na tabela
+  for (const ban of adminFiles.bans) {
+    if (!rosterByGuid.has(ban.guid)) {
+      rosterByGuid.set(ban.guid, {
+        guid: ban.guid,
+        beGuid: null,
+        nickname: ban.playerName,
+        factionCode: 'NONE',
+        kills: 0,
+        deaths: 0,
+        teamkills: 0,
+        status: 'banned',
+        lastSeenTime: ban.bannedAt || '—',
+        ban,
+      });
+    }
+  }
+
+  const officialPlayers = Array.from(rosterByGuid.values()).sort((a, b) => {
+    const rank = { online: 0, banned: 1, offline: 2 };
+    if (rank[a.status] !== rank[b.status]) return rank[a.status] - rank[b.status];
+    return b.kills - a.kills || a.nickname.localeCompare(b.nickname);
+  });
+
   return {
     configured: full.configured,
     error: full.error,
@@ -627,6 +884,9 @@ export async function getStaffLogs(force = false) {
     connectionLogs: full.connectionLogs ?? [],
     sessionPlayers: full.sessionPlayers ?? [],
     chatMessages: full.chatMessages ?? [],
+    officialPlayers,
+    officialBans: adminFiles.bans,
+    officialModerationLogs: adminFiles.moderationHistory,
   };
 }
 
