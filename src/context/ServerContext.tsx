@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   applyGameSyncToPlayer,
+  applyServerProfileToPlayer,
   banOperatorByAdmin,
   checkRconStatusApi,
   createSupportTicketApi,
@@ -30,6 +31,7 @@ import {
   unbanOperatorByAdmin,
   updateActiveServerMap,
   updatePlayerFavoriteWeapon,
+  updateServerFavoriteWeaponApi,
   updateSupportTicketStatusApi,
 } from '../services/serverApi';
 import type { RconActionResult } from '../services/serverApi';
@@ -230,7 +232,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const { user, db: updatedDb } = await loginAsDemoAccount('admin');
           if (mounted) {
             setPlayers(updatedDb.players);
-            setCurrentUser(user);
+            setCurrentUser(applyServerProfileToPlayer(user, su.profile));
             setStaffVerified(Boolean(su.staffVerified));
           }
         } else if (su.provider === 'discord' || su.provider === 'steam') {
@@ -244,7 +246,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
           if (mounted) {
             setPlayers(updatedDb.players);
-            setCurrentUser(user);
+            setCurrentUser(applyServerProfileToPlayer(user, su.profile));
             setStaffVerified(Boolean(su.staffVerified));
           }
         }
@@ -867,16 +869,27 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const handleUpdateFavoriteWeapon = useCallback(
     async (weaponName: string) => {
       if (!currentUser || !weaponName.trim()) return;
+      if (csrfToken) {
+        const res = await updateServerFavoriteWeaponApi(csrfToken, weaponName);
+        if (!res.ok) {
+          pushToast({
+            type: 'danger',
+            title: 'Erro ao salvar Arma Favorita',
+            message: res.error || 'Tente novamente em instantes.',
+          });
+          return;
+        }
+      }
       const { updatedUser, db } = await updatePlayerFavoriteWeapon(currentUser.id, weaponName);
       setCurrentUser(updatedUser);
       setPlayers(db.players);
       pushToast({
         type: 'success',
-        title: 'Arma Favorita Atualizada',
+        title: 'Arma Favorita Salva no Banco',
         message: `${weaponName} definida como armamento principal do seu perfil.`,
       });
     },
-    [currentUser, pushToast]
+    [currentUser, csrfToken, pushToast]
   );
 
   const handleUpdateTicketStatus = useCallback(

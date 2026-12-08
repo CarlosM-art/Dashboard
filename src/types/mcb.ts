@@ -302,6 +302,14 @@ export interface PlayerGameSyncData {
   teamkills?: number;
   headshots?: number;
   longestKillM?: number;
+  lifetimeStats?: {
+    totalKills: number;
+    totalDeaths: number;
+    totalHeadshots: number;
+    longestKillM: number;
+    totalXp: number;
+    favoriteWeapon: string;
+  };
   pendingCode?: string | null;
   pendingCommand?: string | null;
   hint?: string;

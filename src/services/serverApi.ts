@@ -786,6 +786,21 @@ export async function fetchLiveKillfeedApi(force = false): Promise<LiveKillfeedD
   }
 }
 
+export interface ServerPersistedProfile {
+  faction: 'UK — Ucrânia' | 'RUS — Rússia';
+  favoriteWeapon: string;
+  favoriteWeaponKills: number;
+  totalKills: number;
+  totalDeaths: number;
+  totalHeadshots: number;
+  longestKillM: number;
+  totalXp: number;
+  hoursPlayed: number;
+  matchesWon: number;
+  matchesPlayed: number;
+  createdAt: string;
+}
+
 export interface ServerSessionUser {
   accountKey: string;
   role: UserRole;
@@ -796,6 +811,7 @@ export interface ServerSessionUser {
   avatarUrl: string | null;
   steamId: string | null;
   discordId: string | null;
+  profile?: ServerPersistedProfile | null;
 }
 
 export interface ServerSessionResponse {
@@ -1194,6 +1210,38 @@ export function applyGameSyncToPlayer(
 
   writeDatabase(db);
   return { updatedUser: { ...user }, db };
+}
+
+export async function updateServerFavoriteWeaponApi(
+  csrfToken: string,
+  favoriteWeapon: string
+): Promise<{ ok: boolean; user?: ServerSessionUser; error?: string }> {
+  const res = await fetch('/api/player/profile', {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify({ favoriteWeapon }),
+  });
+  return (await res.json()) as { ok: boolean; user?: ServerSessionUser; error?: string };
+}
+
+export function applyServerProfileToPlayer(
+  user: PlayerProfile,
+  serverProfile?: ServerPersistedProfile | null
+): PlayerProfile {
+  if (!serverProfile) return user;
+  return {
+    ...user,
+    faction: serverProfile.faction || user.faction,
+    favoriteWeapon: serverProfile.favoriteWeapon || user.favoriteWeapon,
+    kills: Math.max(user.kills, serverProfile.totalKills || 0),
+    deaths: Math.max(user.deaths, serverProfile.totalDeaths || 0),
+    totalXp: Math.max(user.totalXp, serverProfile.totalXp || 0),
+    accountCreatedAt: serverProfile.createdAt || user.accountCreatedAt,
+  };
 }
 
 export async function updatePlayerFavoriteWeapon(

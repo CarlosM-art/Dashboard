@@ -24,6 +24,10 @@ import {
   updateTicketStatusForSession,
 } from './ticketsService.mjs';
 import {
+  upsertPlayerProfileFromSession,
+  updatePlayerFavoriteWeaponDb,
+} from './database.mjs';
+import {
   applySecurityHeaders,
   checkRateLimit,
   clearSessionCookies,
@@ -67,7 +71,7 @@ function isStaffAuthorized(req, session) {
   return { ok: false, status: 401, error: 'Autenticação administrativa obrigatória.' };
 }
 
-function sanitizeSessionForClient(session) {
+function sanitizeSessionForClient(session, profileRow = null) {
   if (!session) return null;
   return {
     accountKey: session.accountKey,
@@ -75,10 +79,26 @@ function sanitizeSessionForClient(session) {
     staffVerified: Boolean(session.staffVerified),
     provider: session.provider,
     providerId: session.providerId,
-    nickname: session.nickname,
-    avatarUrl: session.avatarUrl || null,
+    nickname: profileRow?.nickname || session.nickname,
+    avatarUrl: profileRow?.avatar_url || session.avatarUrl || null,
     steamId: session.steamId || null,
     discordId: session.discordId || null,
+    profile: profileRow
+      ? {
+          faction: profileRow.faction,
+          favoriteWeapon: profileRow.favorite_weapon,
+          favoriteWeaponKills: Number(profileRow.favorite_weapon_kills || 0),
+          totalKills: Number(profileRow.total_kills || 0),
+          totalDeaths: Number(profileRow.total_deaths || 0),
+          totalHeadshots: Number(profileRow.total_headshots || 0),
+          longestKillM: Number(profileRow.longest_kill_m || 0),
+          totalXp: Number(profileRow.total_xp || 250),
+          hoursPlayed: Number(profileRow.hours_played || 0),
+          matchesWon: Number(profileRow.matches_won || 0),
+          matchesPlayed: Number(profileRow.matches_played || 0),
+          createdAt: profileRow.created_at,
+        }
+      : null,
   };
 }
 
@@ -153,10 +173,11 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
 
   if (pathname === '/api/auth/session' && method === 'GET') {
     const csrfToken = session?.csrfToken || ensurePreAuthCsrfCookie(req, res);
+    const profileRow = session ? await upsertPlayerProfileFromSession(session) : null;
     sendJson(res, 200, {
       ok: true,
       authenticated: Boolean(session),
-      user: sanitizeSessionForClient(session),
+      user: sanitizeSessionForClient(session, profileRow),
       csrfToken,
     });
     return true;
@@ -222,9 +243,10 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       discordId: null,
     });
 
+    const profileRow = await upsertPlayerProfileFromSession(newSession);
     sendJson(res, 200, {
       ok: true,
-      user: sanitizeSessionForClient(newSession),
+      user: sanitizeSessionForClient(newSession, profileRow),
       csrfToken: newSession.csrfToken,
     });
     return true;
@@ -272,10 +294,11 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       discordId: profile.provider === 'discord' ? profile.providerId : null,
     });
 
+    const profileRow = await upsertPlayerProfileFromSession(newSession);
     sendJson(res, 200, {
       ok: true,
       profile,
-      user: sanitizeSessionForClient(newSession),
+      user: sanitizeSessionForClient(newSession, profileRow),
       csrfToken: newSession.csrfToken,
     });
     return true;
@@ -346,12 +369,46 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
     }
 
     // Usa EXCLUSIVAMENTE a identidade verificada do cookie HttpOnly (Anti-IDOR)
-    const result = generatePlayerLinkCode({
+    const result = await generatePlayerLinkCode({
       accountKey: session.accountKey,
       provider: session.provider,
       providerId: session.providerId,
     });
     sendJson(res, result.ok ? 200 : 400, result);
+    return true;
+  }
+
+  if (pathname === '/api/player/profile' && (method === 'PATCH' || method === 'POST')) {
+    if (!session) {
+      sendJson(res, 401, { ok: false, error: 'Autenticação obrigatória.' });
+      return true;
+    }
+    const csrf = verifyCsrf(req, session);
+    if (!csrf.ok) {
+      sendJson(res, 403, { ok: false, error: csrf.error });
+      return true;
+    }
+    const parsed = await readJsonBodySafe(req, 4096);
+    if (!parsed.ok) {
+      sendJson(res, parsed.status, { ok: false, error: parsed.error });
+      return true;
+    }
+    const extraErr = rejectUnexpectedKeys(parsed.data, ['favoriteWeapon']);
+    if (extraErr) {
+      sendJson(res, 400, { ok: false, error: extraErr });
+      return true;
+    }
+    const favoriteWeapon = sanitizeText(parsed.data.favoriteWeapon, { min: 2, max: 80 });
+    if (!favoriteWeapon) {
+      sendJson(res, 400, { ok: false, error: 'Nome da arma favorita inválido.' });
+      return true;
+    }
+    await upsertPlayerProfileFromSession(session);
+    const updatedRow = await updatePlayerFavoriteWeaponDb(session.accountKey, favoriteWeapon);
+    sendJson(res, 200, {
+      ok: true,
+      user: sanitizeSessionForClient(session, updatedRow),
+    });
     return true;
   }
 
@@ -404,10 +461,10 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
   }
 
   // =========================
-  // TICKETS NO BACKEND (RBAC + ANTI-IDOR + CSRF)
+  // TICKETS NO BACKEND (SQLITE + RBAC + ANTI-IDOR + CSRF)
   // =========================
   if (pathname === '/api/tickets' && method === 'GET') {
-    const result = listTicketsForSession(session);
+    const result = await listTicketsForSession(session);
     sendJson(res, result.status, result);
     return true;
   }
@@ -432,7 +489,7 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       sendJson(res, parsed.status, { ok: false, error: parsed.error });
       return true;
     }
-    const result = createTicketForSession(session, parsed.data);
+    const result = await createTicketForSession(session, parsed.data);
     sendJson(res, result.status, result);
     return true;
   }
@@ -457,7 +514,7 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       sendJson(res, parsed.status, { ok: false, error: parsed.error });
       return true;
     }
-    const result = replyTicketForSession(session, parsed.data);
+    const result = await replyTicketForSession(session, parsed.data);
     sendJson(res, result.status, result);
     return true;
   }
@@ -473,7 +530,7 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       sendJson(res, parsed.status, { ok: false, error: parsed.error });
       return true;
     }
-    const result = updateTicketStatusForSession(session, parsed.data);
+    const result = await updateTicketStatusForSession(session, parsed.data);
     sendJson(res, result.status, result);
     return true;
   }

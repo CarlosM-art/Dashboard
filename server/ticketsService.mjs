@@ -1,11 +1,6 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { getDb, queryAll, queryOne, saveDb } from './database.mjs';
 import { rejectUnexpectedKeys, sanitizeText, validateSafeHttpUrl } from './security.mjs';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TICKETS_DB_PATH = path.resolve(__dirname, '../.mcb-tickets.json');
 
 const ALLOWED_CATEGORIES = new Set([
   'Denúncia de Jogador',
@@ -28,36 +23,64 @@ function nowBrasilia() {
   });
 }
 
-function readTicketsFile() {
-  try {
-    if (!fs.existsSync(TICKETS_DB_PATH)) {
-      return [];
-    }
-    const parsed = JSON.parse(fs.readFileSync(TICKETS_DB_PATH, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+function hydrateTickets(db, ticketRows) {
+  if (!ticketRows.length) return [];
+  const allMessages = queryAll(
+    db,
+    'SELECT id, ticket_id, sender_nick, sender_role, body, sent_at FROM ticket_messages ORDER BY rowid ASC'
+  );
+  const byTicket = new Map();
+  for (const m of allMessages) {
+    const list = byTicket.get(m.ticket_id) || [];
+    list.push({
+      id: m.id,
+      senderNick: m.sender_nick,
+      senderRole: m.sender_role,
+      body: m.body,
+      sentAt: m.sent_at,
+    });
+    byTicket.set(m.ticket_id, list);
   }
+
+  return ticketRows.map((t) => ({
+    id: t.id,
+    authorId: t.author_id,
+    authorNickname: t.author_nickname,
+    authorFaction: t.author_faction,
+    category: t.category,
+    priority: t.priority,
+    subject: t.subject,
+    description: t.description,
+    reportedPlayer: t.reported_player || undefined,
+    evidenceUrl: t.evidence_url || undefined,
+    status: t.status,
+    assignedAdmin: t.assigned_admin || undefined,
+    createdAt: t.created_at,
+    updatedAt: t.updated_at,
+    messages: byTicket.get(t.id) || [],
+  }));
 }
 
-function writeTicketsFile(tickets) {
-  fs.writeFileSync(TICKETS_DB_PATH, JSON.stringify(tickets, null, 2), 'utf8');
+async function fetchVisibleTickets(session) {
+  const db = await getDb();
+  const rows =
+    session.role === 'admin'
+      ? queryAll(db, 'SELECT * FROM tickets ORDER BY rowid DESC')
+      : queryAll(db, 'SELECT * FROM tickets WHERE author_id = ? ORDER BY rowid DESC', [
+          session.accountKey,
+        ]);
+  return hydrateTickets(db, rows);
 }
 
-export function listTicketsForSession(session) {
+export async function listTicketsForSession(session) {
   if (!session) {
     return { ok: false, status: 401, error: 'Autenticação obrigatória para acessar tickets.' };
   }
-  const all = readTicketsFile();
-  const visible =
-    session.role === 'admin'
-      ? all
-      : all.filter((t) => t.authorId === session.accountKey);
-
-  return { ok: true, status: 200, tickets: visible };
+  const tickets = await fetchVisibleTickets(session);
+  return { ok: true, status: 200, tickets };
 }
 
-export function createTicketForSession(session, rawBody) {
+export async function createTicketForSession(session, rawBody) {
   if (!session) {
     return { ok: false, status: 401, error: 'Faça login para abrir um ticket.' };
   }
@@ -90,7 +113,7 @@ export function createTicketForSession(session, rawBody) {
   const reportedPlayer =
     rawBody.reportedPlayer !== undefined && rawBody.reportedPlayer !== ''
       ? sanitizeText(rawBody.reportedPlayer, { min: 1, max: 60 })
-      : undefined;
+      : null;
   if (rawBody.reportedPlayer && !reportedPlayer) {
     return { ok: false, status: 400, error: 'Nick do denunciado inválido (máx. 60 caracteres).' };
   }
@@ -100,51 +123,52 @@ export function createTicketForSession(session, rawBody) {
     return { ok: false, status: 400, error: urlCheck.error };
   }
 
-  const faction =
-    rawBody.faction === 'RUS — Rússia' ? 'RUS — Rússia' : 'UK — Ucrânia';
+  const faction = rawBody.faction === 'RUS — Rússia' ? 'RUS — Rússia' : 'UK — Ucrânia';
 
-  const tickets = readTicketsFile();
-  const nowStr = nowBrasilia();
-  const nextNum = 1000 + tickets.length + 1;
+  const db = await getDb();
+  const countRow = queryOne(db, 'SELECT COUNT(*) AS c FROM tickets');
+  const nextNum = 1001 + Number(countRow?.c || 0);
   const ticketId = `TKT-${nextNum}`;
+  const nowStr = nowBrasilia();
+  const msgId = `msg-${crypto.randomUUID()}`;
+  const senderRole = session.role === 'admin' ? 'admin' : 'player';
 
-  const created = {
-    id: ticketId,
-    authorId: session.accountKey,
-    authorNickname: session.nickname,
-    authorFaction: faction,
-    category,
-    priority: 'Média',
-    subject,
-    description,
-    reportedPlayer,
-    evidenceUrl: urlCheck.value,
-    status: 'Aberto',
-    createdAt: nowStr,
-    updatedAt: nowStr,
-    messages: [
-      {
-        id: `msg-${crypto.randomUUID()}`,
-        senderNick: session.nickname,
-        senderRole: session.role === 'admin' ? 'admin' : 'player',
-        body: description,
-        sentAt: nowStr,
-      },
-    ],
-  };
+  db.run(
+    `INSERT INTO tickets
+      (id, author_id, author_nickname, author_faction, category, priority, subject, description, reported_player, evidence_url, status, assigned_admin, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      ticketId,
+      session.accountKey,
+      session.nickname,
+      faction,
+      category,
+      'Média',
+      subject,
+      description,
+      reportedPlayer,
+      urlCheck.value ?? null,
+      'Aberto',
+      null,
+      nowStr,
+      nowStr,
+    ]
+  );
 
-  tickets.unshift(created);
-  writeTicketsFile(tickets);
+  db.run(
+    `INSERT INTO ticket_messages (id, ticket_id, sender_nick, sender_role, body, sent_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [msgId, ticketId, session.nickname, senderRole, description, nowStr]
+  );
 
-  const visible =
-    session.role === 'admin'
-      ? tickets
-      : tickets.filter((t) => t.authorId === session.accountKey);
+  await saveDb();
 
-  return { ok: true, status: 201, ticket: created, tickets: visible };
+  const tickets = await fetchVisibleTickets(session);
+  const created = tickets.find((t) => t.id === ticketId) || tickets[0];
+  return { ok: true, status: 201, ticket: created, tickets };
 }
 
-export function replyTicketForSession(session, rawBody) {
+export async function replyTicketForSession(session, rawBody) {
   if (!session) {
     return { ok: false, status: 401, error: 'Autenticação obrigatória.' };
   }
@@ -158,15 +182,14 @@ export function replyTicketForSession(session, rawBody) {
     return { ok: false, status: 400, error: 'Ticket ou mensagem inválidos.' };
   }
 
-  const tickets = readTicketsFile();
-  const idx = tickets.findIndex((t) => t.id === ticketId);
-  if (idx === -1) {
+  const db = await getDb();
+  const target = queryOne(db, 'SELECT * FROM tickets WHERE id = ?', [ticketId]);
+  if (!target) {
     return { ok: false, status: 404, error: 'Ticket não encontrado.' };
   }
 
-  const target = tickets[idx];
   // Proteção contra IDOR: apenas Admin ou o dono do ticket pode responder
-  if (session.role !== 'admin' && target.authorId !== session.accountKey) {
+  if (session.role !== 'admin' && target.author_id !== session.accountKey) {
     return { ok: false, status: 403, error: 'Acesso negado a este ticket.' };
   }
 
@@ -177,41 +200,43 @@ export function replyTicketForSession(session, rawBody) {
   const nowStr = nowBrasilia();
   const nextStatus =
     session.role === 'admin' && target.status === 'Aberto' ? 'Em Atendimento' : target.status;
+  const nextAssigned =
+    session.role === 'admin' ? target.assigned_admin || session.nickname : target.assigned_admin;
 
-  tickets[idx] = {
-    ...target,
-    status: nextStatus,
-    assignedAdmin:
-      session.role === 'admin' ? target.assignedAdmin || session.nickname : target.assignedAdmin,
-    updatedAt: nowStr,
-    messages: [
-      ...(target.messages || []),
-      {
-        id: `msg-${crypto.randomUUID()}`,
-        senderNick: session.nickname,
-        senderRole: session.role === 'admin' ? 'admin' : 'player',
-        body,
-        sentAt: nowStr,
-      },
-    ],
-  };
+  db.run(
+    'UPDATE tickets SET status = ?, assigned_admin = ?, updated_at = ? WHERE id = ?',
+    [nextStatus, nextAssigned ?? null, nowStr, ticketId]
+  );
 
-  writeTicketsFile(tickets);
+  db.run(
+    `INSERT INTO ticket_messages (id, ticket_id, sender_nick, sender_role, body, sent_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [
+      `msg-${crypto.randomUUID()}`,
+      ticketId,
+      session.nickname,
+      session.role === 'admin' ? 'admin' : 'player',
+      body,
+      nowStr,
+    ]
+  );
 
-  const visible =
-    session.role === 'admin'
-      ? tickets
-      : tickets.filter((t) => t.authorId === session.accountKey);
+  await saveDb();
 
-  return { ok: true, status: 200, tickets: visible };
+  const tickets = await fetchVisibleTickets(session);
+  return { ok: true, status: 200, tickets };
 }
 
-export function updateTicketStatusForSession(session, rawBody) {
+export async function updateTicketStatusForSession(session, rawBody) {
   if (!session) {
     return { ok: false, status: 401, error: 'Autenticação obrigatória.' };
   }
   if (session.role !== 'admin') {
-    return { ok: false, status: 403, error: 'Apenas Administradores podem alterar status de tickets.' };
+    return {
+      ok: false,
+      status: 403,
+      error: 'Apenas Administradores podem alterar status de tickets.',
+    };
   }
 
   const extraErr = rejectUnexpectedKeys(rawBody, ['ticketId', 'status']);
@@ -223,19 +248,19 @@ export function updateTicketStatusForSession(session, rawBody) {
     return { ok: false, status: 400, error: 'ID do ticket ou status inválido.' };
   }
 
-  const tickets = readTicketsFile();
-  const idx = tickets.findIndex((t) => t.id === ticketId);
-  if (idx === -1) {
+  const db = await getDb();
+  const target = queryOne(db, 'SELECT * FROM tickets WHERE id = ?', [ticketId]);
+  if (!target) {
     return { ok: false, status: 404, error: 'Ticket não encontrado.' };
   }
 
-  tickets[idx] = {
-    ...tickets[idx],
-    status,
-    assignedAdmin: tickets[idx].assignedAdmin || session.nickname,
-    updatedAt: nowBrasilia(),
-  };
+  db.run(
+    'UPDATE tickets SET status = ?, assigned_admin = ?, updated_at = ? WHERE id = ?',
+    [status, target.assigned_admin || session.nickname, nowBrasilia(), ticketId]
+  );
 
-  writeTicketsFile(tickets);
+  await saveDb();
+
+  const tickets = await fetchVisibleTickets(session);
   return { ok: true, status: 200, tickets };
 }

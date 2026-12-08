@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {
+  accumulateSessionCombatStatsDb,
+  getDb,
+  queryOne,
+  saveDb,
+} from './database.mjs';
 import { getStaffLogs } from './killfeedService.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LINKS_DB_PATH = path.resolve(__dirname, '../.mcb-player-links.json');
 const CODE_TTL_MS = 15 * 60 * 1000;
 
 function nowBrasilia() {
@@ -20,75 +21,34 @@ function nowBrasilia() {
   });
 }
 
-function readLinksDb() {
-  try {
-    if (!fs.existsSync(LINKS_DB_PATH)) {
-      return { links: {}, pendingCodes: {} };
-    }
-    const parsed = JSON.parse(fs.readFileSync(LINKS_DB_PATH, 'utf8'));
-    return {
-      links: parsed?.links && typeof parsed.links === 'object' ? parsed.links : {},
-      pendingCodes:
-        parsed?.pendingCodes && typeof parsed.pendingCodes === 'object' ? parsed.pendingCodes : {},
-    };
-  } catch {
-    return { links: {}, pendingCodes: {} };
-  }
-}
-
-function writeLinksDb(db) {
-  try {
-    fs.writeFileSync(LINKS_DB_PATH, JSON.stringify(db, null, 2), 'utf8');
-  } catch {
-    // falha silenciosa caso ambiente seja somente leitura
-  }
-}
-
-function pruneExpiredCodes(db) {
-  const now = Date.now();
-  let changed = false;
-  for (const [code, entry] of Object.entries(db.pendingCodes)) {
-    if (!entry || entry.expiresAt < now) {
-      delete db.pendingCodes[code];
-      changed = true;
-    }
-  }
-  return changed;
-}
-
 function maskGuid(guid) {
   if (!guid || guid.length < 14) return guid || null;
   return `${guid.slice(0, 8)}...${guid.slice(-6)}`;
 }
 
-export function generatePlayerLinkCode({ accountKey, provider, providerId }) {
+export async function generatePlayerLinkCode({ accountKey, provider, providerId }) {
   if (!accountKey || typeof accountKey !== 'string') {
     return { ok: false, error: 'Conta inválida para gerar código de vinculação.' };
   }
 
-  const db = readLinksDb();
-  pruneExpiredCodes(db);
+  const db = await getDb();
+  const now = Date.now();
 
-  // Remove códigos antigos da mesma conta
-  for (const [code, entry] of Object.entries(db.pendingCodes)) {
-    if (entry.accountKey === accountKey) {
-      delete db.pendingCodes[code];
-    }
-  }
+  // Remove códigos expirados e códigos anteriores da mesma conta
+  db.run('DELETE FROM pending_link_codes WHERE expires_at < ? OR account_key = ?', [
+    now,
+    accountKey,
+  ]);
 
   const suffix = String(crypto.randomInt(1000, 9999));
   const code = `MCB-${suffix}`;
-  const now = Date.now();
 
-  db.pendingCodes[code] = {
-    accountKey,
-    provider: provider || 'local',
-    providerId: providerId || '',
-    createdAt: now,
-    expiresAt: now + CODE_TTL_MS,
-  };
-
-  writeLinksDb(db);
+  db.run(
+    `INSERT OR REPLACE INTO pending_link_codes (code, account_key, provider, provider_id, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [code, accountKey, provider || 'local', providerId || '', now, now + CODE_TTL_MS]
+  );
+  await saveDb();
 
   return {
     ok: true,
@@ -110,55 +70,66 @@ export async function syncPlayerWithGameServer({
     return { ok: false, linked: false, error: 'Conta de jogador não informada.' };
   }
 
-  const db = readLinksDb();
-  let dbDirty = pruneExpiredCodes(db);
+  const db = await getDb();
+  const now = Date.now();
+  db.run('DELETE FROM pending_link_codes WHERE expires_at < ?', [now]);
 
   // Leitura 100% read-only do servidor via killfeedService (apenas interno no backend)
   const serverData = await getStaffLogs(Boolean(force));
   if (!serverData || serverData.error) {
+    const existingLink = queryOne(db, 'SELECT * FROM player_links WHERE account_key = ?', [
+      accountKey,
+    ]);
     return {
       ok: false,
-      linked: Boolean(db.links[accountKey]),
+      linked: Boolean(existingLink),
       error: serverData?.error || 'Não foi possível consultar os logs do servidor no momento.',
     };
   }
 
   const sessionPlayers = serverData.sessionPlayers || [];
   const chatMessages = serverData.chatMessages || [];
-  let link = db.links[accountKey] || null;
+  let linkRow = queryOne(db, 'SELECT * FROM player_links WHERE account_key = ?', [accountKey]);
   let justLinked = false;
 
   // 1) Vinculação automática por SteamID64 (Platform ID no console.log do Arma Reforger)
   const effectiveSteamId = steamId || (provider === 'steam' ? providerId : null);
-  if (!link && effectiveSteamId) {
+  if (!linkRow && effectiveSteamId) {
     const steamMatch = sessionPlayers.find(
       (sp) => sp.platformId && String(sp.platformId).trim() === String(effectiveSteamId).trim()
     );
     if (steamMatch && steamMatch.bohemiaGuid) {
-      link = {
-        bohemiaGuid: steamMatch.bohemiaGuid,
-        inGameNick: steamMatch.playerName,
-        steamId: String(effectiveSteamId),
-        discordId: discordId || null,
-        linkedVia: 'steam_auto',
-        linkedAtBrasilia: nowBrasilia(),
-      };
-      db.links[accountKey] = link;
-      dbDirty = true;
+      const linkedAt = nowBrasilia();
+      db.run(
+        `INSERT OR REPLACE INTO player_links
+          (account_key, bohemia_guid, in_game_nick, steam_id, discord_id, linked_via, linked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          accountKey,
+          steamMatch.bohemiaGuid,
+          steamMatch.playerName,
+          String(effectiveSteamId),
+          discordId ?? null,
+          'steam_auto',
+          linkedAt,
+        ]
+      );
+      await saveDb();
+      linkRow = queryOne(db, 'SELECT * FROM player_links WHERE account_key = ?', [accountKey]);
       justLinked = true;
     }
   }
 
   // 2) Vinculação por código !vincular MCB-XXXX enviado no chat do jogo (Discord ou Console)
-  if (!link) {
-    const activeCodeEntry = Object.entries(db.pendingCodes).find(
-      ([, entry]) => entry.accountKey === accountKey && entry.expiresAt >= Date.now()
+  if (!linkRow) {
+    const pending = queryOne(
+      db,
+      'SELECT * FROM pending_link_codes WHERE account_key = ? AND expires_at >= ? ORDER BY created_at DESC LIMIT 1',
+      [accountKey, now]
     );
 
-    if (activeCodeEntry) {
-      const [expectedCode] = activeCodeEntry;
-      const upperCode = expectedCode.toUpperCase();
-
+    if (pending) {
+      const upperCode = String(pending.code).toUpperCase();
       const chatMatch = chatMessages.find(
         (m) =>
           m.uid &&
@@ -167,38 +138,42 @@ export async function syncPlayerWithGameServer({
       );
 
       if (chatMatch) {
-        link = {
-          bohemiaGuid: chatMatch.uid,
-          inGameNick: chatMatch.playerName,
-          steamId: effectiveSteamId || null,
-          discordId: discordId || (provider === 'discord' ? providerId : null),
-          linkedVia: 'chat_code',
-          linkedAtBrasilia: nowBrasilia(),
-        };
-        db.links[accountKey] = link;
-        delete db.pendingCodes[expectedCode];
-        dbDirty = true;
+        const linkedAt = nowBrasilia();
+        db.run(
+          `INSERT OR REPLACE INTO player_links
+            (account_key, bohemia_guid, in_game_nick, steam_id, discord_id, linked_via, linked_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            accountKey,
+            chatMatch.uid,
+            chatMatch.playerName,
+            effectiveSteamId ?? null,
+            discordId || (provider === 'discord' ? providerId : null),
+            'chat_code',
+            linkedAt,
+          ]
+        );
+        db.run('DELETE FROM pending_link_codes WHERE code = ?', [pending.code]);
+        await saveDb();
+        linkRow = queryOne(db, 'SELECT * FROM player_links WHERE account_key = ?', [accountKey]);
         justLinked = true;
       }
     }
   }
 
-  if (dbDirty) {
-    writeLinksDb(db);
-  }
-
-  // Caso ainda não esteja vinculado, informa se já há código ativo
-  if (!link) {
-    const existingPending = Object.entries(db.pendingCodes).find(
-      ([, entry]) => entry.accountKey === accountKey && entry.expiresAt >= Date.now()
+  if (!linkRow) {
+    const existingPending = queryOne(
+      db,
+      'SELECT code FROM pending_link_codes WHERE account_key = ? AND expires_at >= ? ORDER BY created_at DESC LIMIT 1',
+      [accountKey, now]
     );
     return {
       ok: true,
       linked: false,
       justLinked: false,
       syncedAtBrasilia: nowBrasilia(),
-      pendingCode: existingPending ? existingPending[0] : null,
-      pendingCommand: existingPending ? `!vincular ${existingPending[0]}` : null,
+      pendingCode: existingPending?.code ?? null,
+      pendingCommand: existingPending?.code ? `!vincular ${existingPending.code}` : null,
       hint: effectiveSteamId
         ? 'Sua Steam ainda não apareceu na sessão atual do servidor. Entre no servidor MCB e clique em Sincronizar (ou use um código !vincular no chat do jogo).'
         : 'Gere um código de vinculação abaixo e envie no chat dentro do servidor MCB para ligar sua conta ao jogo.',
@@ -207,12 +182,14 @@ export async function syncPlayerWithGameServer({
 
   // Jogador vinculado: busca estatísticas reais da sessão atual pelo Bohemia GUID
   const livePlayer =
-    sessionPlayers.find((sp) => sp.bohemiaGuid === link.bohemiaGuid) || null;
+    sessionPlayers.find((sp) => sp.bohemiaGuid === linkRow.bohemia_guid) || null;
 
-  if (livePlayer && livePlayer.playerName && livePlayer.playerName !== link.inGameNick) {
-    link.inGameNick = livePlayer.playerName;
-    db.links[accountKey] = link;
-    writeLinksDb(db);
+  if (livePlayer && livePlayer.playerName && livePlayer.playerName !== linkRow.in_game_nick) {
+    db.run('UPDATE player_links SET in_game_nick = ? WHERE account_key = ?', [
+      livePlayer.playerName,
+      accountKey,
+    ]);
+    await saveDb();
   }
 
   const factionCode = livePlayer?.factionCode || 'NONE';
@@ -223,15 +200,29 @@ export async function syncPlayerWithGameServer({
       ? 'UK — Ucrânia'
       : null;
 
+  // Acumula kills/deaths/headshots/XP reais no perfil SQLite (sem duplicar dentro da mesma sessão)
+  let profileRow = null;
+  if (livePlayer) {
+    profileRow = await accumulateSessionCombatStatsDb(accountKey, {
+      sessionFolder: serverData.sessionFolder || 'current',
+      inGameNick: livePlayer.playerName,
+      faction: factionLabel,
+      kills: livePlayer.kills ?? 0,
+      deaths: livePlayer.deaths ?? 0,
+      headshots: livePlayer.headshots ?? 0,
+      longestKillM: livePlayer.longestKillM ?? 0,
+    });
+  }
+
   return {
     ok: true,
     linked: true,
     justLinked,
-    linkedVia: link.linkedVia,
-    linkedAtBrasilia: link.linkedAtBrasilia,
+    linkedVia: linkRow.linked_via,
+    linkedAtBrasilia: linkRow.linked_at,
     syncedAtBrasilia: nowBrasilia(),
-    inGameNick: livePlayer?.playerName || link.inGameNick,
-    bohemiaGuidMasked: maskGuid(link.bohemiaGuid),
+    inGameNick: livePlayer?.playerName || linkRow.in_game_nick,
+    bohemiaGuidMasked: maskGuid(linkRow.bohemia_guid),
     sessionFolder: serverData.sessionFolder || null,
     inCurrentSession: Boolean(livePlayer),
     status: livePlayer?.status || 'offline',
@@ -243,5 +234,15 @@ export async function syncPlayerWithGameServer({
     teamkills: livePlayer?.teamkills ?? 0,
     headshots: livePlayer?.headshots ?? 0,
     longestKillM: livePlayer?.longestKillM ?? 0,
+    lifetimeStats: profileRow
+      ? {
+          totalKills: Number(profileRow.total_kills || 0),
+          totalDeaths: Number(profileRow.total_deaths || 0),
+          totalHeadshots: Number(profileRow.total_headshots || 0),
+          longestKillM: Number(profileRow.longest_kill_m || 0),
+          totalXp: Number(profileRow.total_xp || 250),
+          favoriteWeapon: profileRow.favorite_weapon,
+        }
+      : undefined,
   };
 }
