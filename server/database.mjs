@@ -31,6 +31,11 @@ function persistDb(db) {
   const tmpPath = `${DB_FILE_PATH}.tmp`;
   fs.writeFileSync(tmpPath, Buffer.from(bytes));
   fs.renameSync(tmpPath, DB_FILE_PATH);
+  try {
+    fs.chmodSync(DB_FILE_PATH, 0o600);
+  } catch {
+    // Windows não aplica chmod POSIX
+  }
 }
 
 function initSchema(db) {
@@ -106,9 +111,25 @@ function initSchema(db) {
       sent_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS revoked_sessions (
+      jti TEXT PRIMARY KEY,
+      expires_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS security_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      account_key TEXT,
+      ip TEXT,
+      user_agent TEXT,
+      details TEXT,
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_tickets_author ON tickets(author_id);
     CREATE INDEX IF NOT EXISTS idx_ticket_messages_ticket ON ticket_messages(ticket_id);
-    CREATE INDEX IF NOT EXISTS idx_player_links_guid ON player_links(bohemia_guid);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_player_links_guid_unique ON player_links(bohemia_guid);
+    CREATE INDEX IF NOT EXISTS idx_security_audit_created ON security_audit_logs(id);
   `);
 }
 
@@ -381,4 +402,52 @@ export async function accumulateSessionCombatStatsDb(accountKey, stats) {
   );
   persistDb(db);
   return queryOne(db, 'SELECT * FROM player_profiles WHERE account_key = ?', [accountKey]);
+}
+
+// =========================
+// REVOGAÇÃO DE SESSÕES (JTI) & AUDITORIA DE SEGURANÇA
+// =========================
+
+export async function revokeSessionJti(jti, expiresAtSec) {
+  if (!jti || typeof jti !== 'string') return;
+  const db = await getDb();
+  const nowSec = Math.floor(Date.now() / 1000);
+  db.run('DELETE FROM revoked_sessions WHERE expires_at < ?', [nowSec]);
+  db.run('INSERT OR REPLACE INTO revoked_sessions (jti, expires_at) VALUES (?, ?)', [
+    jti,
+    Number(expiresAtSec || nowSec + 43200),
+  ]);
+  persistDb(db);
+}
+
+export async function isSessionRevoked(jti) {
+  if (!jti || typeof jti !== 'string') return false;
+  const db = await getDb();
+  const row = queryOne(db, 'SELECT jti FROM revoked_sessions WHERE jti = ?', [jti]);
+  return Boolean(row);
+}
+
+export async function recordSecurityAudit({ eventType, accountKey = null, ip = null, userAgent = null, details = null }) {
+  try {
+    const db = await getDb();
+    db.run(
+      `INSERT INTO security_audit_logs (event_type, account_key, ip, user_agent, details, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        String(eventType || 'UNKNOWN').slice(0, 64),
+        accountKey ? String(accountKey).slice(0, 120) : null,
+        ip ? String(ip).slice(0, 64) : null,
+        userAgent ? String(userAgent).slice(0, 180) : null,
+        details ? String(details).slice(0, 300) : null,
+        nowBrasiliaDateTime(),
+      ]
+    );
+    // Mantém os últimos 2000 eventos de auditoria para não crescer infinitamente
+    db.run(
+      'DELETE FROM security_audit_logs WHERE id NOT IN (SELECT id FROM security_audit_logs ORDER BY id DESC LIMIT 2000)'
+    );
+    persistDb(db);
+  } catch {
+    // falha de auditoria não derruba requisição
+  }
 }

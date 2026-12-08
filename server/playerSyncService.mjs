@@ -99,6 +99,18 @@ export async function syncPlayerWithGameServer({
       (sp) => sp.platformId && String(sp.platformId).trim() === String(effectiveSteamId).trim()
     );
     if (steamMatch && steamMatch.bohemiaGuid) {
+      const ownerOfGuid = queryOne(
+        db,
+        'SELECT account_key FROM player_links WHERE bohemia_guid = ?',
+        [steamMatch.bohemiaGuid]
+      );
+      if (ownerOfGuid && ownerOfGuid.account_key !== accountKey) {
+        return {
+          ok: false,
+          linked: false,
+          error: 'Este Bohemia GUID já está vinculado a outra conta oficial no portal.',
+        };
+      }
       const linkedAt = nowBrasilia();
       db.run(
         `INSERT OR REPLACE INTO player_links
@@ -138,6 +150,20 @@ export async function syncPlayerWithGameServer({
       );
 
       if (chatMatch) {
+        const ownerOfGuid = queryOne(
+          db,
+          'SELECT account_key FROM player_links WHERE bohemia_guid = ?',
+          [chatMatch.uid]
+        );
+        if (ownerOfGuid && ownerOfGuid.account_key !== accountKey) {
+          db.run('DELETE FROM pending_link_codes WHERE code = ?', [pending.code]);
+          await saveDb();
+          return {
+            ok: false,
+            linked: false,
+            error: 'Este Bohemia GUID já está vinculado a outra conta oficial no portal.',
+          };
+        }
         const linkedAt = nowBrasilia();
         db.run(
           `INSERT OR REPLACE INTO player_links

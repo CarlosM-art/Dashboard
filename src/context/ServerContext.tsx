@@ -3,6 +3,7 @@ import {
   applyGameSyncToPlayer,
   applyServerProfileToPlayer,
   banOperatorByAdmin,
+  buildProfileFromServerSession,
   checkRconStatusApi,
   createSupportTicketApi,
   exchangeOAuthTicket,
@@ -30,7 +31,6 @@ import {
   syncPlayerWithServerApi,
   unbanOperatorByAdmin,
   updateActiveServerMap,
-  updatePlayerFavoriteWeapon,
   updateServerFavoriteWeaponApi,
   updateSupportTicketStatusApi,
 } from '../services/serverApi';
@@ -228,27 +228,10 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (mounted && serverSession?.authenticated && serverSession.user) {
         const su = serverSession.user;
-        if (su.provider === 'admin_key') {
-          const { user, db: updatedDb } = await loginAsDemoAccount('admin');
-          if (mounted) {
-            setPlayers(updatedDb.players);
-            setCurrentUser(applyServerProfileToPlayer(user, su.profile));
-            setStaffVerified(Boolean(su.staffVerified));
-          }
-        } else if (su.provider === 'discord' || su.provider === 'steam') {
-          const { user, db: updatedDb } = await loginWithExternalProvider({
-            provider: su.provider,
-            providerId: su.providerId,
-            nickname: su.nickname,
-            username: su.nickname,
-            avatarUrl: su.avatarUrl,
-            isAdmin: su.role === 'admin',
-          });
-          if (mounted) {
-            setPlayers(updatedDb.players);
-            setCurrentUser(applyServerProfileToPlayer(user, su.profile));
-            setStaffVerified(Boolean(su.staffVerified));
-          }
+        const realProfile = buildProfileFromServerSession(su);
+        if (mounted) {
+          setCurrentUser(realProfile);
+          setStaffVerified(Boolean(su.staffVerified));
         }
         const loadedTickets = await fetchSupportTickets();
         if (mounted) setTickets(loadedTickets);
@@ -549,17 +532,14 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       const authRes = await loginAdminApiKeyApi(clean, token);
-      if (!authRes.ok) {
+      if (!authRes.ok || !authRes.user) {
         throw new Error(authRes.error || 'API Key da Staff inválida ou não autorizada.');
       }
       if (authRes.csrfToken) setCsrfToken(authRes.csrfToken);
       setStaffVerified(true);
 
-      const { user, db } = await loginAsDemoAccount('admin');
-      setServerStatus((prev) => prev ?? db.serverStatus);
-      setPlayers(db.players);
-      setAuditLogs(db.auditLogs);
-      setCurrentUser(user);
+      const adminProfile = buildProfileFromServerSession(authRes.user);
+      setCurrentUser(adminProfile);
       setIsAuthModalOpen(false);
       setActiveTabState('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -577,7 +557,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       pushToast({
         type: 'success',
-        title: `Admin Autenticado (${user.nickname})`,
+        title: `Admin Autenticado (${adminProfile.nickname})`,
         message: 'Sessão HttpOnly ativa. Área Administrativa, Logs e RCON desbloqueados.',
       });
     },
@@ -632,11 +612,35 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const res = await syncPlayerWithServerApi(csrfToken, force);
         setPlayerGameSync(res);
         if (res.ok && res.linked) {
-          const { updatedUser, db } = applyGameSyncToPlayer(currentUser.id, res);
-          if (updatedUser) {
-            setCurrentUser(updatedUser);
-            setPlayers(db.players);
-          }
+          setCurrentUser((prev) => {
+            if (!prev) return prev;
+            const merged = applyServerProfileToPlayer(
+              {
+                ...prev,
+                nickname: res.inGameNick || prev.nickname,
+                faction: res.faction || prev.faction,
+                status: res.status || prev.status,
+              },
+              res.lifetimeStats
+                ? {
+                    faction: res.faction || prev.faction,
+                    favoriteWeapon: res.lifetimeStats.favoriteWeapon || prev.favoriteWeapon,
+                    favoriteWeaponKills: prev.favoriteWeaponKills,
+                    totalKills: res.lifetimeStats.totalKills,
+                    totalDeaths: res.lifetimeStats.totalDeaths,
+                    totalHeadshots: res.lifetimeStats.totalHeadshots,
+                    longestKillM: res.lifetimeStats.longestKillM,
+                    totalXp: res.lifetimeStats.totalXp,
+                    hoursPlayed: prev.hoursPlayed,
+                    matchesWon: prev.matchesWon,
+                    matchesPlayed: prev.matchesPlayed,
+                    createdAt: prev.accountCreatedAt,
+                  }
+                : null
+            );
+            return merged;
+          });
+          applyGameSyncToPlayer(currentUser.id, res);
           if (!silent || res.justLinked) {
             pushToast({
               type: 'success',
@@ -879,10 +883,12 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
           return;
         }
+        if (res.user) {
+          setCurrentUser((prev) =>
+            prev ? applyServerProfileToPlayer(prev, res.user?.profile) : prev
+          );
+        }
       }
-      const { updatedUser, db } = await updatePlayerFavoriteWeapon(currentUser.id, weaponName);
-      setCurrentUser(updatedUser);
-      setPlayers(db.players);
       pushToast({
         type: 'success',
         title: 'Arma Favorita Salva no Banco',

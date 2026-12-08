@@ -166,6 +166,7 @@ export function setSessionCookie(req, res, sessionData) {
   const nowSec = Math.floor(Date.now() / 1000);
   const csrfToken = sessionData.csrfToken || crypto.randomBytes(24).toString('hex');
   const payload = {
+    jti: crypto.randomUUID(),
     accountKey: sessionData.accountKey,
     role: sessionData.role === 'admin' ? 'admin' : 'player',
     staffVerified: Boolean(sessionData.staffVerified),
@@ -301,9 +302,9 @@ export function getClientIp(req) {
   return req.socket?.remoteAddress || '127.0.0.1';
 }
 
-export function checkRateLimit(req, res, { bucket, limit, windowMs }) {
+export function checkRateLimit(req, res, { bucket, limit, windowMs, subjectKey = null }) {
   const ip = getClientIp(req);
-  const key = `${bucket}:${ip}`;
+  const key = subjectKey ? `${bucket}:${ip}:${subjectKey}` : `${bucket}:${ip}`;
   const now = Date.now();
   const windowStart = now - windowMs;
 
@@ -334,6 +335,15 @@ export function checkRateLimit(req, res, { bucket, limit, windowMs }) {
 // =========================
 // LEITURA SEGURA DE BODY & VALIDAÇÃO ESTRITA
 // =========================
+
+export function requireJsonContentType(req) {
+  const ctHeader = req.headers['content-type'];
+  const ct = (Array.isArray(ctHeader) ? ctHeader[0] : ctHeader || '').toLowerCase();
+  if (!ct.includes('application/json')) {
+    return { ok: false, error: 'Content-Type deve ser application/json.' };
+  }
+  return { ok: true };
+}
 
 export function readJsonBodySafe(req, maxBytes = 32768) {
   return new Promise((resolve) => {

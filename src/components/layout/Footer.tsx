@@ -1,10 +1,10 @@
 import React from 'react';
-import { RotateCcw, Server, Shield } from 'lucide-react';
+import { Server, Shield } from 'lucide-react';
 import { useServer } from '../../context/ServerContext';
 import { PortalTab } from '../../types/mcb';
 
 export const Footer: React.FC = () => {
-  const { serverStatus, setActiveTab, handleResetDemo } = useServer();
+  const { serverStatus, setActiveTab } = useServer();
 
   const quickLinks: { tab: PortalTab; label: string }[] = [
     { tab: 'home', label: 'Início' },
@@ -59,21 +59,16 @@ export const Footer: React.FC = () => {
           </div>
 
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-slate-400 mb-3">
-              Ambiente de Simulação Interativa
+            <h4 className="font-mono text-xs uppercase tracking-widest text-[#06B6D4] mb-3">
+              Portal Oficial Alpha // Dados Reais
             </h4>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Todos os dados de XP, insígnias, cadastros, troca de mapa e banimentos são persistidos
-              localmente no navegador e prontos para futura conexão via API/RCON.
+              Conectado em tempo real via UDP A2S, BattlEye RCON, logs oficiais do servidor MCB e
+              banco de dados SQLite com autenticação segura por Steam e Discord.
             </p>
-            <button
-              type="button"
-              onClick={handleResetDemo}
-              className="mt-4 inline-flex items-center gap-2 px-3 py-2 rounded bg-[#141920] hover:bg-[#1A212B] border border-[#232B35] text-xs text-slate-300 hover:text-white transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-[#F59E0B]" />
-              Restaurar Dados de Demonstração
-            </button>
+            <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded bg-[#4B6B43]/20 border border-[#4B6B43]/60 font-mono text-[11px] text-emerald-300">
+              ALPHA OFICIAL • TELEMETRIA AO VIVO
+            </div>
           </div>
         </div>
 
@@ -82,7 +77,7 @@ export const Footer: React.FC = () => {
             <Shield className="w-4 h-4 text-[#4B6B43]" />
             <span>MCB — MODERN CONFLICT BRASIL • TODOS OS DIREITOS RESERVADOS</span>
           </div>
-          <div>HUD TÁTICO v4.2 // ARQUITETURA PRONTA PARA RCON &amp; OAUTH2</div>
+          <div>HUD TÁTICO ALPHA // RCON • SQLITE • STEAM &amp; DISCORD OAUTH</div>
         </div>
       </div>
     </footer>

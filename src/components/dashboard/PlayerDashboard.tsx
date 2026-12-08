@@ -12,12 +12,10 @@ import {
   Link2,
   Lock,
   Medal,
-  PlusCircle,
   RefreshCw,
   Shield,
   ShieldAlert,
   Skull,
-  Sparkles,
   Swords,
   Trophy,
 } from 'lucide-react';
@@ -29,7 +27,7 @@ import {
   getNextRankTier,
   getRankForLevel,
 } from '../../data/progressionData';
-import { BadgeDefinition, BadgeRarity, SimulatedMatchSummary } from '../../types/mcb';
+import { BadgeDefinition, BadgeRarity } from '../../types/mcb';
 
 function renderBadgeIcon(iconKey: BadgeDefinition['iconKey'], unlocked: boolean) {
   const cls = `w-6 h-6 ${unlocked ? 'text-current' : 'text-slate-500'}`;
@@ -90,16 +88,13 @@ export const PlayerDashboard: React.FC = () => {
     isSyncingPlayer,
     handleSyncPlayerWithServer,
     handleGenerateLinkCode,
-    handleSimulateMatch,
     handleUpdateFavoriteWeapon,
     setActiveTab,
     pushToast,
   } = useServer();
-  const [simulating, setSimulating] = useState(false);
   const [savingWeapon, setSavingWeapon] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
-  const [lastMatchReport, setLastMatchReport] = useState<SimulatedMatchSummary | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<BadgeDefinition>(BADGE_CATALOG[0]);
 
   useEffect(() => {
@@ -169,18 +164,6 @@ export const PlayerDashboard: React.FC = () => {
       message: `Cole "${cmd}" no chat dentro do servidor Arma Reforger.`,
     });
     setTimeout(() => setCopiedCmd(false), 2000);
-  };
-
-  const onSimulateClick = async () => {
-    setSimulating(true);
-    try {
-      const summary = await handleSimulateMatch();
-      if (summary) {
-        setLastMatchReport(summary);
-      }
-    } finally {
-      setSimulating(false);
-    }
   };
 
   return (
@@ -309,21 +292,21 @@ export const PlayerDashboard: React.FC = () => {
                 <span className="ml-2 text-xs text-[#F59E0B]">({xpPercent}%)</span>
               </div>
 
-              {/* Botão Discreto "+ Simular Partida (+500 XP)" */}
+              {/* Botão de Sincronização Real de XP com o Servidor */}
               <button
                 type="button"
-                disabled={simulating}
-                onClick={onSimulateClick}
+                disabled={isSyncingPlayer}
+                onClick={() => handleSyncPlayerWithServer(true, false)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-[#4B6B43]/25 hover:bg-[#4B6B43]/45 border border-[#4B6B43] text-xs font-semibold text-emerald-200 transition-all active:scale-95 disabled:opacity-60"
-                title="Simula o término de uma operação oficial somando +500 XP, abates e verificando insígnias"
+                title="Sincroniza seus abates, headshots e XP reais diretamente do servidor MCB"
               >
-                <PlusCircle className="w-4 h-4 text-emerald-400" />
-                {simulating ? 'Registrando...' : '+ Simular Partida (+500 XP)'}
+                <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isSyncingPlayer ? 'animate-spin' : ''}`} />
+                {isSyncingPlayer ? 'Sincronizando XP...' : 'Sincronizar XP Real'}
               </button>
             </div>
           </div>
 
-          {/* Barra de Progresso de XP */}
+          {/* Barra de Progresso de XP Real */}
           <div className="w-full h-4 rounded-full bg-[#0B0E11] border border-[#232B35] p-0.5 overflow-hidden">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#4B6B43] via-[#06B6D4] to-[#F59E0B] transition-all duration-500 relative"
@@ -331,38 +314,12 @@ export const PlayerDashboard: React.FC = () => {
             />
           </div>
 
-          {/* Relatório Pós-Simulação */}
-          {lastMatchReport && (
-            <div className="mt-3 bg-[#0B0E11]/90 border border-[#232B35] rounded px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-slate-300">
-                <Sparkles className="w-4 h-4 text-[#F59E0B]" />
-                <span>
-                  Última missão simulada:{' '}
-                  <strong className="font-mono text-emerald-400">
-                    +{lastMatchReport.xpGained} XP
-                  </strong>
-                  ,{' '}
-                  <strong className="font-mono text-[#06B6D4]">
-                    +{lastMatchReport.killsAdded} Kills
-                  </strong>
-                  , <strong className="font-mono">+1.0h</strong> jogada.
-                </span>
-                {lastMatchReport.leveledUp && (
-                  <span className="px-2 py-0.5 rounded bg-[#F59E0B]/20 border border-[#F59E0B]/60 text-[#F59E0B] font-semibold">
-                    Subiu para Nível {lastMatchReport.newLevel} ({lastMatchReport.newRank})!
-                  </span>
-                )}
-                {lastMatchReport.newlyUnlockedBadges.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-500/60 text-purple-200 font-semibold">
-                    Insígnia Desbloqueada: {lastMatchReport.newlyUnlockedBadges.join(', ')}
-                  </span>
-                )}
-              </div>
-              <span className="font-mono text-[11px] text-slate-500">
-                XP Acumulado Total: {currentUser.totalXp.toLocaleString('pt-BR')} XP
-              </span>
-            </div>
-          )}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
+            <span>
+              XP real acumulado a partir das suas eliminações e headshots oficiais no servidor MCB
+            </span>
+            <span>XP Total: {currentUser.totalXp.toLocaleString('pt-BR')} XP</span>
+          </div>
         </div>
       </section>
 
@@ -793,9 +750,8 @@ export const PlayerDashboard: React.FC = () => {
 
           {unlockedBadges.length === 0 ? (
             <div className="bg-[#0B0E11] border border-[#232B35] rounded p-4 text-xs text-slate-400">
-              Nenhuma insígnia desbloqueada ainda. Clique em{' '}
-              <strong className="text-emerald-300">+ Simular Partida (+500 XP)</strong> para iniciar
-              sua progressão!
+              Nenhuma insígnia desbloqueada ainda. Vincule sua conta ao servidor MCB e jogue
+              partidas oficiais para conquistar suas primeiras condecorações!
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

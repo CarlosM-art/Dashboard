@@ -21,7 +21,6 @@ export const HomeTab: React.FC = () => {
   const {
     serverStatus,
     killfeed,
-    players,
     currentUser,
     setActiveTab,
     openAuthModal,
@@ -29,10 +28,7 @@ export const HomeTab: React.FC = () => {
   } = useServer();
   const [copiedHeroIp, setCopiedHeroIp] = useState(false);
 
-  const topOperators = [...players]
-    .filter((p) => p.status !== 'banned')
-    .sort((a, b) => b.totalXp - a.totalXp)
-    .slice(0, 5);
+  const liveTopOperators = (killfeed?.topKillers ?? []).slice(0, 5);
 
   const copyIpDirect = async () => {
     const ip = serverStatus?.ip ?? '45.146.81.11:25723';
@@ -393,51 +389,71 @@ export const HomeTab: React.FC = () => {
         </div>
       </section>
 
-      {/* QUADRO DE HONRA AO VIVO (TOP OPERADORES) */}
+      {/* QUADRO DE HONRA AO VIVO (TOP OPERADORES REAIS DA SESSÃO) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="hud-card rounded-lg p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
             <div>
               <div className="font-mono text-xs uppercase tracking-widest text-[#F59E0B] flex items-center gap-1.5">
-                <Target className="w-4 h-4" /> RANKING DINÂMICO DO SERVIDOR
+                <Target className="w-4 h-4" /> RANKING REAL AO VIVO DO SERVIDOR
               </div>
               <h2 className="font-display font-bold text-2xl text-white">
-                OPERADORES EM DESTAQUE NA TEMPORADA
+                MELHORES OPERADORES NA SESSÃO ATUAL
               </h2>
             </div>
             <span className="font-mono text-xs text-slate-400">
-              Atualizado automaticamente conforme partidas e progressão
+              Dados 100% reais extraídos dos logs oficiais do servidor MCB
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-            {topOperators.map((op, idx) => (
-              <div
-                key={op.id}
-                className={`rounded-lg p-4 border ${
-                  idx === 0
-                    ? 'bg-gradient-to-b from-[#F59E0B]/15 to-[#0B0E11] border-[#F59E0B]/60'
-                    : 'bg-[#0B0E11] border-[#232B35]'
-                }`}
-              >
-                <div className="flex items-center justify-between font-mono text-xs">
-                  <span className={idx === 0 ? 'text-[#F59E0B] font-bold' : 'text-slate-400'}>
-                    #{idx + 1} RANK
-                  </span>
-                  <span className="text-[#06B6D4]">Nv.{op.level}</span>
+          {liveTopOperators.length === 0 ? (
+            <div className="bg-[#0B0E11] border border-[#232B35] rounded-lg p-6 text-center font-mono text-xs text-slate-400">
+              Aguardando os primeiros abates reais da sessão atual no servidor Arma Reforger...
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+              {liveTopOperators.map((op, idx) => (
+                <div
+                  key={op.uuid || `${op.nickname}-${idx}`}
+                  className={`rounded-lg p-4 border ${
+                    idx === 0
+                      ? 'bg-gradient-to-b from-[#F59E0B]/15 to-[#0B0E11] border-[#F59E0B]/60'
+                      : 'bg-[#0B0E11] border-[#232B35]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <span className={idx === 0 ? 'text-[#F59E0B] font-bold' : 'text-slate-400'}>
+                      #{idx + 1} AO VIVO
+                    </span>
+                    <span
+                      className={
+                        op.factionCode === 'RUS'
+                          ? 'text-red-300'
+                          : op.factionCode === 'UK'
+                          ? 'text-sky-300'
+                          : 'text-slate-400'
+                      }
+                    >
+                      {op.factionCode}
+                    </span>
+                  </div>
+                  <div className="font-semibold text-white text-sm mt-2 truncate flex items-center gap-1.5">
+                    {idx === 0 && <Medal className="w-4 h-4 text-[#F59E0B] shrink-0" />}
+                    {op.nickname}
+                  </div>
+                  <div className="text-[11px] text-[#06B6D4] font-mono mt-0.5">
+                    {op.kills} Kills • {op.headshots} HS
+                  </div>
+                  <div className="mt-3 pt-2 border-t border-[#232B35] flex justify-between font-mono text-[11px] text-slate-400">
+                    <span>K/D {calculateKdRatio(op.kills, op.deaths)}</span>
+                    <span className="text-slate-200">
+                      {op.longestKillM > 0 ? `${op.longestKillM}m` : '—'}
+                    </span>
+                  </div>
                 </div>
-                <div className="font-semibold text-white text-sm mt-2 truncate flex items-center gap-1.5">
-                  {idx === 0 && <Medal className="w-4 h-4 text-[#F59E0B] shrink-0" />}
-                  {op.nickname}
-                </div>
-                <div className="text-[11px] text-[#F59E0B] truncate">{op.rank}</div>
-                <div className="mt-3 pt-2 border-t border-[#232B35] flex justify-between font-mono text-[11px] text-slate-400">
-                  <span>K/D {calculateKdRatio(op.kills, op.deaths)}</span>
-                  <span className="text-slate-200">{op.totalXp.toLocaleString('pt-BR')} XP</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

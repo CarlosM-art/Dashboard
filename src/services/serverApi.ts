@@ -1,6 +1,7 @@
 import { SERVER_MAPS } from '../data/portalContent';
 import {
   BADGE_CATALOG,
+  computeProgressFromTotalXp,
   evaluateUnlockedBadges,
   getRankForLevel,
   getXpRequiredForLevel,
@@ -23,8 +24,8 @@ import {
   UserRole,
 } from '../types/mcb';
 
-const STORAGE_DB_KEY = 'mcb_portal_db_v5';
-const STORAGE_SESSION_KEY = 'mcb_session_user_id_v5';
+const STORAGE_DB_KEY = 'mcb_portal_db_alpha_v1';
+const STORAGE_SESSION_KEY = 'mcb_session_user_id_alpha_v1';
 
 export interface RealA2sApiPayload {
   online: boolean;
@@ -62,339 +63,28 @@ function formatCurrentTimestamp(): string {
 }
 
 function createInitialDatabase(): PersistedPortalDatabase {
-  const initialPlayers: PlayerProfile[] = [
-    {
-      id: 'plr-demo-player',
-      nickname: 'Sgt_Viana',
-      password: '',
-      role: 'player',
-      callsign: ' LOBO-14',
-      faction: 'UK — Ucrânia',
-      avatarCode: 'OP-14',
-      level: 14,
-      rank: 'Primeiro-Sargento',
-      currentXp: 3450,
-      nextLevelXp: 5000,
-      totalXp: 38450,
-      kills: 492,
-      deaths: 218,
-      hoursPlayed: 98.5,
-      matchesWon: 39,
-      matchesPlayed: 56,
-      favoriteWeapon: 'M4A1 Block II SOPMOD 5.56mm',
-      favoriteWeaponKills: 284,
-      unlockedBadgeIds: [
-        'batismo-fogo',
-        'operador-assalto',
-        'especialista-logistica',
-        'sargento-pelotao',
-      ],
-      status: 'online',
-      accountCreatedAt: '14/03/2026',
-    },
-    {
-      id: 'plr-demo-admin',
-      nickname: 'Cmd_CarlosM',
-      password: '',
-      role: 'admin',
-      callsign: 'ALFA-01',
-      faction: 'UK — Ucrânia',
-      avatarCode: 'CMD-01',
-      level: 40,
-      rank: 'Coronel de Comando',
-      currentXp: 6420,
-      nextLevelXp: 8500,
-      totalXp: 194420,
-      kills: 1480,
-      deaths: 412,
-      hoursPlayed: 342.0,
-      matchesWon: 128,
-      matchesPlayed: 164,
-      favoriteWeapon: 'HK416A5 SOPMOD',
-      favoriteWeaponKills: 790,
-      unlockedBadgeIds: BADGE_CATALOG.map((b) => b.id),
-      status: 'online',
-      accountCreatedAt: '02/01/2026',
-    },
-    {
-      id: 'plr-3',
-      nickname: 'Ten_Almeida',
-      password: '',
-      role: 'player',
-      callsign: 'FALCAO-02',
-      faction: 'UK — Ucrânia',
-      avatarCode: 'OP-22',
-      level: 22,
-      rank: 'Segundo-Tenente',
-      currentXp: 4100,
-      nextLevelXp: 6500,
-      totalXp: 84100,
-      kills: 815,
-      deaths: 340,
-      hoursPlayed: 156.2,
-      matchesWon: 67,
-      matchesPlayed: 98,
-      favoriteWeapon: 'Knight’s M110 SASS DMR',
-      favoriteWeaponKills: 410,
-      unlockedBadgeIds: BADGE_CATALOG.map((b) => b.id),
-      status: 'online',
-      accountCreatedAt: '19/02/2026',
-    },
-    {
-      id: 'plr-4',
-      nickname: 'Cb_Moraes_BR',
-      password: '',
-      role: 'player',
-      callsign: 'URUTU-07',
-      faction: 'UK — Ucrânia',
-      avatarCode: 'OP-07',
-      level: 7,
-      rank: 'Cabo Combatente',
-      currentXp: 2150,
-      nextLevelXp: 3500,
-      totalXp: 14150,
-      kills: 164,
-      deaths: 129,
-      hoursPlayed: 38.4,
-      matchesWon: 14,
-      matchesPlayed: 29,
-      favoriteWeapon: 'FN Minimi Mk3 Tática',
-      favoriteWeaponKills: 95,
-      unlockedBadgeIds: ['batismo-fogo'],
-      status: 'online',
-      accountCreatedAt: '10/06/2026',
-    },
-    {
-      id: 'plr-5',
-      nickname: 'Ghost_Sniper762',
-      password: '',
-      role: 'player',
-      callsign: 'SOMBRA-09',
-      faction: 'RUS — Rússia',
-      avatarCode: 'OP-19',
-      level: 19,
-      rank: 'Aspirante-a-Oficial',
-      currentXp: 5120,
-      nextLevelXp: 6500,
-      totalXp: 68120,
-      kills: 734,
-      deaths: 245,
-      hoursPlayed: 124.8,
-      matchesWon: 51,
-      matchesPlayed: 85,
-      favoriteWeapon: 'Barrett M82A1 Anti-Material',
-      favoriteWeaponKills: 388,
-      unlockedBadgeIds: [
-        'batismo-fogo',
-        'operador-assalto',
-        'especialista-logistica',
-        'sargento-pelotao',
-        'fantasma-front',
-        'veterano-guerra',
-        'subtenente-elite',
-      ],
-      status: 'online',
-      accountCreatedAt: '28/03/2026',
-    },
-    {
-      id: 'plr-6',
-      nickname: 'Sd_Pacheco',
-      password: '',
-      role: 'player',
-      callsign: 'BRAVO-11',
-      faction: 'UK — Ucrânia',
-      avatarCode: 'OP-03',
-      level: 4,
-      rank: 'Soldado Efetivo',
-      currentXp: 1250,
-      nextLevelXp: 2000,
-      totalXp: 6250,
-      kills: 58,
-      deaths: 71,
-      hoursPlayed: 16.5,
-      matchesWon: 6,
-      matchesPlayed: 14,
-      favoriteWeapon: 'M4A1 Block II SOPMOD 5.56mm',
-      favoriteWeaponKills: 41,
-      unlockedBadgeIds: ['batismo-fogo'],
-      status: 'offline',
-      accountCreatedAt: '12/09/2026',
-    },
-    {
-      id: 'plr-7',
-      nickname: 'Sub_Kowalski',
-      password: '',
-      role: 'player',
-      callsign: ' JAGUAR-05',
-      faction: 'UK — Ucrânia',
-      avatarCode: 'OP-16',
-      level: 16,
-      rank: 'Subtenente',
-      currentXp: 1980,
-      nextLevelXp: 6500,
-      totalXp: 49980,
-      kills: 528,
-      deaths: 290,
-      hoursPlayed: 112.0,
-      matchesWon: 44,
-      matchesPlayed: 74,
-      favoriteWeapon: 'CZ Bren 2 Ms Tático',
-      favoriteWeaponKills: 266,
-      unlockedBadgeIds: [
-        'batismo-fogo',
-        'operador-assalto',
-        'especialista-logistica',
-        'sargento-pelotao',
-        'fantasma-front',
-        'veterano-guerra',
-        'subtenente-elite',
-      ],
-      status: 'offline',
-      accountCreatedAt: '05/04/2026',
-    },
-    {
-      id: 'plr-8',
-      nickname: 'Mercenario_Sul',
-      password: '',
-      role: 'player',
-      callsign: 'CORVO-04',
-      faction: 'RUS — Rússia',
-      avatarCode: 'OP-12',
-      level: 12,
-      rank: 'Segundo-Sargento',
-      currentXp: 2900,
-      nextLevelXp: 5000,
-      totalXp: 31900,
-      kills: 389,
-      deaths: 310,
-      hoursPlayed: 79.3,
-      matchesWon: 29,
-      matchesPlayed: 63,
-      favoriteWeapon: 'Kalashnikov AK-12 Ratnik',
-      favoriteWeaponKills: 245,
-      unlockedBadgeIds: [
-        'batismo-fogo',
-        'operador-assalto',
-        'especialista-logistica',
-        'sargento-pelotao',
-      ],
-      status: 'online',
-      accountCreatedAt: '21/05/2026',
-    },
-    {
-      id: 'plr-9',
-      nickname: 'xX_AimLock_Xx',
-      password: '',
-      role: 'player',
-      callsign: 'NULL-99',
-      faction: 'RUS — Rússia',
-      avatarCode: 'BN-01',
-      level: 3,
-      rank: 'Soldado Efetivo',
-      currentXp: 400,
-      nextLevelXp: 2000,
-      totalXp: 3400,
-      kills: 142,
-      deaths: 4,
-      hoursPlayed: 2.4,
-      matchesWon: 2,
-      matchesPlayed: 3,
-      favoriteWeapon: 'Kalashnikov AK-12 Ratnik',
-      favoriteWeaponKills: 139,
-      unlockedBadgeIds: [],
-      status: 'banned',
-      accountCreatedAt: '01/12/2026',
-      banDetails: {
-        reason: 'Uso de Cheats/Hack',
-        duration: 'Permanente',
-        bannedBy: 'Cap_Ribeiro',
-        bannedAt: '02/12/2026, 22:14',
-        notes: 'Telemetria detectou disparos anômalos através de terreno sólido.',
-      },
-    },
-    {
-      id: 'plr-10',
-      nickname: 'RamboSemRadio',
-      password: '',
-      role: 'player',
-      callsign: 'SOLO-00',
-      faction: 'UK — Ucrânia',
-      avatarCode: 'BN-02',
-      level: 6,
-      rank: 'Cabo Combatente',
-      currentXp: 890,
-      nextLevelXp: 3500,
-      totalXp: 9890,
-      kills: 82,
-      deaths: 115,
-      hoursPlayed: 21.0,
-      matchesWon: 7,
-      matchesPlayed: 20,
-      favoriteWeapon: 'PKP Pecheneg 7.62mm',
-      favoriteWeaponKills: 44,
-      unlockedBadgeIds: ['batismo-fogo'],
-      status: 'banned',
-      accountCreatedAt: '18/10/2026',
-      banDetails: {
-        reason: 'Anti-RP / Fogo Amigo Intencional',
-        duration: '7 dias',
-        bannedBy: 'Cmd_CarlosM',
-        bannedAt: '03/12/2026, 20:41',
-        notes: 'Destruição proposital de helicóptero aliado Mi-8MTV-5 na Main Base.',
-      },
-    },
-  ];
-
   const initialStatus: ServerLiveStatus = {
     name: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL ULTRA HARDCORE #1',
     ip: '45.146.81.11:25723',
     a2sAddress: '45.146.81.11:27077',
     region: 'BR/LATAM',
     tickrate: 60,
-    isOnline: true,
-    currentMap: 'Orlivka 7',
+    isOnline: false,
+    currentMap: 'Aguardando telemetria A2S...',
     availableMaps: ['Orlivka 7', ...SERVER_MAPS],
     onlinePlayers: 0,
     maxPlayers: 128,
-    seasonName: 'Temporada 04: Frente Leste — UK vs RUS',
+    seasonName: 'Temporada Alpha — Frente Leste (UK vs RUS)',
     missionTimeRemaining: 'AO VIVO',
     pingMs: null,
     serverVersion: null,
     isLiveA2S: false,
   };
 
-  const initialLogs: AuditLogEntry[] = [
-    {
-      id: 'log-init-3',
-      timestamp: '04/12/2026, 13:50',
-      adminNick: 'Cmd_CarlosM',
-      actionType: 'MAP_CHANGE',
-      reason: 'Rotação tática programada para Operação Frente de Donbas',
-    },
-    {
-      id: 'log-init-2',
-      timestamp: '03/12/2026, 20:41',
-      adminNick: 'Cmd_CarlosM',
-      actionType: 'BAN',
-      targetNick: 'RamboSemRadio',
-      reason: 'Anti-RP / Fogo Amigo Intencional',
-      duration: '7 dias',
-    },
-    {
-      id: 'log-init-1',
-      timestamp: '02/12/2026, 22:14',
-      adminNick: 'Cap_Ribeiro',
-      actionType: 'BAN',
-      targetNick: 'xX_AimLock_Xx',
-      reason: 'Uso de Cheats/Hack',
-      duration: 'Permanente',
-    },
-  ];
-
   return {
     serverStatus: initialStatus,
-    players: initialPlayers,
-    auditLogs: initialLogs,
+    players: [],
+    auditLogs: [],
   };
 }
 
@@ -1200,12 +890,27 @@ export function applyGameSyncToPlayer(
 
   if (sync.inGameNick) user.nickname = sync.inGameNick;
   if (sync.faction) user.faction = sync.faction;
-  if (sync.inCurrentSession) {
+
+  if (sync.lifetimeStats) {
+    user.kills = sync.lifetimeStats.totalKills;
+    user.deaths = sync.lifetimeStats.totalDeaths;
+    user.totalXp = sync.lifetimeStats.totalXp;
+    const prog = computeProgressFromTotalXp(user.totalXp);
+    user.level = prog.level;
+    user.rank = prog.rank;
+    user.currentXp = prog.currentXp;
+    user.nextLevelXp = prog.nextLevelXp;
+    if (sync.lifetimeStats.favoriteWeapon) {
+      user.favoriteWeapon = sync.lifetimeStats.favoriteWeapon;
+    }
+    user.unlockedBadgeIds = evaluateUnlockedBadges(user);
+  } else if (sync.inCurrentSession) {
     if (typeof sync.kills === 'number') user.kills = Math.max(user.kills, sync.kills);
     if (typeof sync.deaths === 'number') user.deaths = Math.max(user.deaths, sync.deaths);
-    if (sync.status === 'online' || sync.status === 'offline') {
-      user.status = sync.status;
-    }
+  }
+
+  if (sync.status === 'online' || sync.status === 'offline') {
+    user.status = sync.status;
   }
 
   writeDatabase(db);
@@ -1228,20 +933,70 @@ export async function updateServerFavoriteWeaponApi(
   return (await res.json()) as { ok: boolean; user?: ServerSessionUser; error?: string };
 }
 
+export function buildProfileFromServerSession(su: ServerSessionUser): PlayerProfile {
+  const sp = su.profile;
+  const totalXp = sp?.totalXp ?? 0;
+  const prog = computeProgressFromTotalXp(totalXp);
+  const isAdmin = su.role === 'admin';
+  const shortId = (su.providerId || '01').slice(-4).toUpperCase();
+  const prefix =
+    su.provider === 'steam' ? 'ST' : su.provider === 'discord' ? 'DC' : 'HQ';
+
+  const base: PlayerProfile = {
+    id: `plr-${su.accountKey}`,
+    nickname: su.nickname || (isAdmin ? 'Admin MCB' : 'Operador'),
+    password: '',
+    role: isAdmin ? 'admin' : 'player',
+    callsign: isAdmin ? 'COMANDO-HQ' : `${prefix}-${shortId}`,
+    faction: sp?.faction || 'UK — Ucrânia',
+    avatarCode: isAdmin ? 'HQ-01' : `${prefix}-${shortId.slice(-2)}`,
+    level: prog.level,
+    rank: prog.rank,
+    currentXp: prog.currentXp,
+    nextLevelXp: prog.nextLevelXp,
+    totalXp,
+    kills: sp?.totalKills ?? 0,
+    deaths: sp?.totalDeaths ?? 0,
+    hoursPlayed: sp?.hoursPlayed ?? 0,
+    matchesWon: sp?.matchesWon ?? 0,
+    matchesPlayed: sp?.matchesPlayed ?? 0,
+    favoriteWeapon: sp?.favoriteWeapon || 'M4A1 Block II SOPMOD 5.56mm',
+    favoriteWeaponKills: sp?.favoriteWeaponKills ?? 0,
+    unlockedBadgeIds: [],
+    status: 'online',
+    accountCreatedAt: sp?.createdAt || new Date().toLocaleDateString('pt-BR'),
+    authProvider: su.provider === 'admin_key' ? 'local' : su.provider,
+    steamId: su.steamId || undefined,
+    discordId: su.discordId || undefined,
+    avatarUrl: su.avatarUrl || undefined,
+  };
+
+  base.unlockedBadgeIds = evaluateUnlockedBadges(base);
+  return base;
+}
+
 export function applyServerProfileToPlayer(
   user: PlayerProfile,
   serverProfile?: ServerPersistedProfile | null
 ): PlayerProfile {
   if (!serverProfile) return user;
-  return {
+  const totalXp = serverProfile.totalXp ?? user.totalXp;
+  const prog = computeProgressFromTotalXp(totalXp);
+  const merged: PlayerProfile = {
     ...user,
     faction: serverProfile.faction || user.faction,
     favoriteWeapon: serverProfile.favoriteWeapon || user.favoriteWeapon,
-    kills: Math.max(user.kills, serverProfile.totalKills || 0),
-    deaths: Math.max(user.deaths, serverProfile.totalDeaths || 0),
-    totalXp: Math.max(user.totalXp, serverProfile.totalXp || 0),
+    kills: serverProfile.totalKills ?? user.kills,
+    deaths: serverProfile.totalDeaths ?? user.deaths,
+    totalXp,
+    level: prog.level,
+    rank: prog.rank,
+    currentXp: prog.currentXp,
+    nextLevelXp: prog.nextLevelXp,
     accountCreatedAt: serverProfile.createdAt || user.accountCreatedAt,
   };
+  merged.unlockedBadgeIds = evaluateUnlockedBadges(merged);
+  return merged;
 }
 
 export async function updatePlayerFavoriteWeapon(

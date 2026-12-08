@@ -24,6 +24,9 @@ import {
   updateTicketStatusForSession,
 } from './ticketsService.mjs';
 import {
+  isSessionRevoked,
+  recordSecurityAudit,
+  revokeSessionJti,
   upsertPlayerProfileFromSession,
   updatePlayerFavoriteWeaponDb,
 } from './database.mjs';
@@ -32,9 +35,11 @@ import {
   checkRateLimit,
   clearSessionCookies,
   ensurePreAuthCsrfCookie,
+  getClientIp,
   getSessionFromRequest,
   readJsonBodySafe,
   rejectUnexpectedKeys,
+  requireJsonContentType,
   safePublicError,
   sanitizeText,
   setSessionCookie,
@@ -134,7 +139,15 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
     return true;
   }
 
-  const session = getSessionFromRequest(req);
+  let session = getSessionFromRequest(req);
+  if (session?.jti && (await isSessionRevoked(session.jti))) {
+    clearSessionCookies(req, res);
+    session = null;
+  }
+
+  const clientIp = getClientIp(req);
+  const rawUa = req.headers['user-agent'];
+  const clientUa = Array.isArray(rawUa) ? rawUa[0] : rawUa || '';
 
   // =========================
   // TELEMETRIA PÚBLICA (READ-ONLY)
@@ -203,6 +216,12 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       return true;
     }
 
+    const ctCheck = requireJsonContentType(req);
+    if (!ctCheck.ok) {
+      sendJson(res, 415, { ok: false, error: ctCheck.error });
+      return true;
+    }
+
     const parsed = await readJsonBodySafe(req, 4096);
     if (!parsed.ok) {
       sendJson(res, parsed.status, { ok: false, error: parsed.error });
@@ -227,6 +246,12 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       return true;
     }
     if (check !== 'ok') {
+      await recordSecurityAudit({
+        eventType: 'LOGIN_ADMIN_FAILED',
+        ip: clientIp,
+        userAgent: clientUa,
+        details: 'Tentativa com STAFF_API_KEY inválida',
+      });
       sendJson(res, 401, { ok: false, error: 'API Key administrativa inválida.' });
       return true;
     }
@@ -237,10 +262,18 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       staffVerified: true,
       provider: 'admin_key',
       providerId: 'staff-key',
-      nickname: 'Cmd_CarlosM',
+      nickname: 'Admin MCB',
       avatarUrl: null,
       steamId: null,
       discordId: null,
+    });
+
+    await recordSecurityAudit({
+      eventType: 'LOGIN_ADMIN_SUCCESS',
+      accountKey: newSession.accountKey,
+      ip: clientIp,
+      userAgent: clientUa,
+      details: 'Sessão HttpOnly emitida via STAFF_API_KEY',
     });
 
     const profileRow = await upsertPlayerProfileFromSession(newSession);
@@ -257,6 +290,15 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
     if (!csrf.ok) {
       sendJson(res, 403, { ok: false, error: csrf.error });
       return true;
+    }
+    if (session?.jti) {
+      await revokeSessionJti(session.jti, session.exp);
+      await recordSecurityAudit({
+        eventType: 'LOGOUT',
+        accountKey: session.accountKey,
+        ip: clientIp,
+        userAgent: clientUa,
+      });
     }
     clearSessionCookies(req, res);
     sendJson(res, 200, { ok: true });
@@ -295,6 +337,13 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
     });
 
     const profileRow = await upsertPlayerProfileFromSession(newSession);
+    await recordSecurityAudit({
+      eventType: 'LOGIN_OAUTH_SUCCESS',
+      accountKey: newSession.accountKey,
+      ip: clientIp,
+      userAgent: clientUa,
+      details: `Provider=${profile.provider} Role=${newSession.role}`,
+    });
     sendJson(res, 200, {
       ok: true,
       profile,

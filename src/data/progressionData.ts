@@ -51,6 +51,35 @@ export function getXpRequiredForLevel(level: number): number {
   return 8500;
 }
 
+export function computeProgressFromTotalXp(totalXp: number): {
+  level: number;
+  rank: string;
+  currentXp: number;
+  nextLevelXp: number;
+} {
+  let remaining = Math.max(0, Math.floor(totalXp));
+  let level = 1;
+  while (level < 60) {
+    const req = getXpRequiredForLevel(level);
+    if (remaining < req) {
+      return {
+        level,
+        rank: getRankForLevel(level).title,
+        currentXp: remaining,
+        nextLevelXp: req,
+      };
+    }
+    remaining -= req;
+    level += 1;
+  }
+  return {
+    level,
+    rank: getRankForLevel(level).title,
+    currentXp: remaining,
+    nextLevelXp: getXpRequiredForLevel(level),
+  };
+}
+
 export function calculateKdRatio(kills: number, deaths: number): string {
   if (deaths <= 0) return kills.toFixed(2);
   return (kills / deaths).toFixed(2);
