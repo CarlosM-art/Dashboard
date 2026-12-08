@@ -35,7 +35,7 @@ export const HomeTab: React.FC = () => {
     .slice(0, 5);
 
   const copyIpDirect = async () => {
-    const ip = serverStatus?.ip ?? '45.146.81.11:26920';
+    const ip = serverStatus?.ip ?? '45.146.81.11:25723';
     try {
       await navigator.clipboard.writeText(ip);
     } catch {
@@ -110,7 +110,7 @@ export const HomeTab: React.FC = () => {
                 ) : (
                   <>
                     <Copy className="w-4 h-4 text-slate-400" />
-                    <span>IP Direto: {serverStatus?.ip ?? '45.146.81.11:26920'}</span>
+                    <span>IP Direto: {serverStatus?.ip ?? '45.146.81.11:25723'}</span>
                   </>
                 )}
               </button>
@@ -149,7 +149,7 @@ export const HomeTab: React.FC = () => {
               <div className="flex items-center justify-between border-b border-[#232B35] pb-3 gap-2">
                 <div className="min-w-0">
                   <div className="font-mono text-[10px] uppercase tracking-widest text-[#06B6D4]">
-                    TELEMETRIA A2S REAL // {serverStatus?.a2sAddress ?? '45.146.81.11:27071'}
+                    TELEMETRIA A2S REAL // {serverStatus?.a2sAddress ?? '45.146.81.11:27077'}
                   </div>
                   <h2 className="font-display font-bold text-lg sm:text-xl text-white mt-0.5 truncate" title={serverStatus?.name}>
                     {serverStatus?.name ?? 'MCB MODERN CONFLICT BRASIL #1'}
