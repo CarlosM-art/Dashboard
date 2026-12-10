@@ -26,6 +26,17 @@ function maskGuid(guid) {
   return `${guid.slice(0, 8)}...${guid.slice(-6)}`;
 }
 
+export async function unlinkPlayerFromGameServer(accountKey) {
+  if (!accountKey || typeof accountKey !== 'string') {
+    return { ok: false, error: 'Conta inválida.' };
+  }
+  const db = await getDb();
+  db.run('DELETE FROM player_links WHERE account_key = ?', [accountKey]);
+  db.run('DELETE FROM pending_link_codes WHERE account_key = ?', [accountKey]);
+  await saveDb();
+  return { ok: true };
+}
+
 export async function generatePlayerLinkCode({ accountKey, provider, providerId }) {
   if (!accountKey || typeof accountKey !== 'string') {
     return { ok: false, error: 'Conta inválida para gerar código de vinculação.' };

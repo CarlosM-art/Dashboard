@@ -437,13 +437,11 @@ export async function accumulateSessionCombatStatsDb(accountKey, stats) {
   // +40 XP por abate + +15 XP extra por headshot real registrado no servidor
   const gainedXp = deltaKills * 40 + deltaHeadshots * 15;
   const nextTotalXp = Number(row.total_xp || 250) + gainedXp;
-  const nextNick = stats.inGameNick || row.nickname;
   const nextFaction = stats.faction || row.faction;
 
   db.run(
     `UPDATE player_profiles
-     SET nickname = ?,
-         faction = ?,
+     SET faction = ?,
          total_kills = ?,
          total_deaths = ?,
          total_headshots = ?,
@@ -456,7 +454,6 @@ export async function accumulateSessionCombatStatsDb(accountKey, stats) {
          updated_at = ?
      WHERE account_key = ?`,
     [
-      nextNick,
       nextFaction,
       nextTotalKills,
       nextTotalDeaths,

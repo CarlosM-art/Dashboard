@@ -76,7 +76,7 @@ export function applySecurityHeaders(req, res, { isProduction = false } = {}) {
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
-        "img-src 'self' data: https://cdn.discordapp.com https://avatars.steamstatic.com https://steamcdn-a.akamaihd.net",
+        "img-src 'self' data: https://cdn.discordapp.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net",
         "connect-src 'self'",
         "frame-ancestors 'none'",
         "base-uri 'self'",

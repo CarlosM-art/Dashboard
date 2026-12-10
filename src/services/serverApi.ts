@@ -841,6 +841,18 @@ export function getPlayerAccountKey(user: PlayerProfile): string {
   return `local:${user.id}`;
 }
 
+export async function unlinkPlayerFromServerApi(
+  csrfToken: string
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch('/api/player/unlink', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({}),
+  });
+  return (await res.json()) as { ok: boolean; error?: string };
+}
+
 export async function requestPlayerLinkCodeApi(
   csrfToken: string
 ): Promise<PlayerLinkCodeResponse> {

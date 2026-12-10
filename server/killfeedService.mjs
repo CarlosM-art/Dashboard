@@ -125,6 +125,7 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
   const events = [];
   const playerStatsMap = new Map();
   const connectionEvents = [];
+  const identityByGuid = new Map();
   const identityByName = new Map();
   const identityByRpl = new Map();
   const identityByBeSlot = new Map();
@@ -132,26 +133,38 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
   const factionByUuid = new Map();
   const chatRaw = [];
 
-  const upsertIdentity = ({ name, rpl, bohemiaGuid, beGuid, platformId, beSlot }) => {
+  const upsertIdentity = ({ name, rpl, bohemiaGuid, beGuid, platformId, beSlot, isNewAuth = false }) => {
     const cleanName = name ? name.trim() : '';
-    const prev =
-      (cleanName && identityByName.get(cleanName)) ||
-      (rpl && identityByRpl.get(rpl)) ||
-      (beSlot && identityByBeSlot.get(beSlot)) ||
-      {};
+    let prev = null;
+    if (bohemiaGuid) {
+      prev = identityByGuid.get(bohemiaGuid) || null;
+    } else if (!isNewAuth) {
+      prev =
+        (rpl && identityByRpl.get(rpl)) ||
+        (beSlot && identityByBeSlot.get(beSlot)) ||
+        (cleanName && identityByName.get(cleanName)) ||
+        null;
+    }
 
+    // Nunca mistura dados entre dois Bohemia GUIDs diferentes (rpl/beSlot são reciclados no Arma)
+    if (prev && bohemiaGuid && prev.bohemiaGuid && prev.bohemiaGuid !== bohemiaGuid) {
+      prev = null;
+    }
+
+    const base = prev || {};
     const merged = {
-      name: cleanName || prev.name || 'Desconhecido',
-      rpl: rpl || prev.rpl || null,
-      bohemiaGuid: bohemiaGuid || prev.bohemiaGuid || null,
-      beGuid: beGuid || prev.beGuid || null,
-      platformId: platformId || prev.platformId || null,
-      beSlot: beSlot || prev.beSlot || null,
+      name: cleanName || base.name || 'Desconhecido',
+      rpl: rpl || base.rpl || null,
+      bohemiaGuid: bohemiaGuid || base.bohemiaGuid || null,
+      beGuid: beGuid || base.beGuid || null,
+      platformId: platformId || base.platformId || null,
+      beSlot: beSlot || base.beSlot || null,
     };
 
+    if (merged.bohemiaGuid) identityByGuid.set(merged.bohemiaGuid, merged);
     if (merged.name) identityByName.set(merged.name, merged);
-    if (merged.rpl) identityByRpl.set(merged.rpl, merged);
-    if (merged.beSlot) identityByBeSlot.set(merged.beSlot, merged);
+    if (rpl) identityByRpl.set(rpl, merged);
+    if (beSlot) identityByBeSlot.set(beSlot, merged);
     return merged;
   };
 
@@ -198,7 +211,7 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
       const authMatch = line.match(AUTH_PLAYER_REGEX);
       if (authMatch) {
         const [, , rpl, bohemiaGuid, name] = authMatch;
-        upsertIdentity({ name, rpl: rpl.toLowerCase(), bohemiaGuid });
+        upsertIdentity({ name, rpl: rpl.toLowerCase(), bohemiaGuid, isNewAuth: true });
         continue;
       }
 

@@ -31,6 +31,7 @@ import {
   simulateCombatMatch,
   syncPlayerWithServerApi,
   unbanOperatorByAdmin,
+  unlinkPlayerFromServerApi,
   updateActiveServerMap,
   updateServerFavoriteWeaponApi,
   updateSupportTicketStatusApi,
@@ -84,6 +85,7 @@ interface ServerContextValue {
   playerGameSync: PlayerGameSyncData | null;
   isSyncingPlayer: boolean;
   handleSyncPlayerWithServer: (force?: boolean, silent?: boolean) => Promise<PlayerGameSyncData | null>;
+  handleUnlinkPlayerFromServer: () => Promise<void>;
   handleGenerateLinkCode: () => Promise<PlayerLinkCodeResponse | null>;
   checkRconStatus: () => Promise<void>;
   executeRconAction: (
@@ -626,7 +628,6 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             const merged = applyServerProfileToPlayer(
               {
                 ...prev,
-                nickname: res.inGameNick || prev.nickname,
                 faction: res.faction || prev.faction,
                 status: res.status || prev.status,
               },
@@ -678,6 +679,19 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [currentUser, csrfToken, pushToast]
   );
+
+  const handleUnlinkPlayerFromServer = useCallback(async () => {
+    if (!currentUser || !csrfToken) return;
+    const res = await unlinkPlayerFromServerApi(csrfToken);
+    if (res.ok) {
+      setPlayerGameSync({ ok: true, linked: false });
+      pushToast({
+        type: 'info',
+        title: 'Vínculo Removido',
+        message: 'Sua conta foi desvinculada. Você pode vincular novamente quando quiser.',
+      });
+    }
+  }, [currentUser, csrfToken, pushToast]);
 
   const handleGenerateLinkCode = useCallback(async (): Promise<PlayerLinkCodeResponse | null> => {
     if (!currentUser || !csrfToken) return null;
@@ -956,6 +970,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         playerGameSync,
         isSyncingPlayer,
         handleSyncPlayerWithServer,
+        handleUnlinkPlayerFromServer,
         handleGenerateLinkCode,
         checkRconStatus,
         executeRconAction,

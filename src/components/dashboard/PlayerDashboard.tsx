@@ -88,6 +88,7 @@ export const PlayerDashboard: React.FC = () => {
     playerGameSync,
     isSyncingPlayer,
     handleSyncPlayerWithServer,
+    handleUnlinkPlayerFromServer,
     handleGenerateLinkCode,
     handleUpdateFavoriteWeapon,
     setActiveTab,
@@ -377,7 +378,15 @@ export const PlayerDashboard: React.FC = () => {
                 : 'Verificar Vinculação'}
             </button>
 
-            {!playerGameSync?.linked && (
+            {playerGameSync?.linked ? (
+              <button
+                type="button"
+                onClick={handleUnlinkPlayerFromServer}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-[#0B0E11] hover:bg-[#EF4444]/15 border border-[#232B35] hover:border-[#EF4444]/60 text-slate-300 hover:text-red-200 text-xs font-semibold transition-colors"
+              >
+                Desvincular
+              </button>
+            ) : (
               <button
                 type="button"
                 disabled={generatingCode}

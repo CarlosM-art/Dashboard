@@ -16,7 +16,11 @@ import {
   handleSteamCallback,
   consumeAuthTicket,
 } from './oauthService.mjs';
-import { generatePlayerLinkCode, syncPlayerWithGameServer } from './playerSyncService.mjs';
+import {
+  generatePlayerLinkCode,
+  syncPlayerWithGameServer,
+  unlinkPlayerFromGameServer,
+} from './playerSyncService.mjs';
 import {
   listTicketsForSession,
   createTicketForSession,
@@ -477,6 +481,21 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       provider: session.provider,
       providerId: session.providerId,
     });
+    sendJson(res, result.ok ? 200 : 400, result);
+    return true;
+  }
+
+  if (pathname === '/api/player/unlink' && method === 'POST') {
+    if (!session) {
+      sendJson(res, 401, { ok: false, error: 'Faça login primeiro.' });
+      return true;
+    }
+    const csrf = verifyCsrf(req, session);
+    if (!csrf.ok) {
+      sendJson(res, 403, { ok: false, error: csrf.error });
+      return true;
+    }
+    const result = await unlinkPlayerFromGameServer(session.accountKey);
     sendJson(res, result.ok ? 200 : 400, result);
     return true;
   }
