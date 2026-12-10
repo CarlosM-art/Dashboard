@@ -93,8 +93,7 @@ function isStaffAuthorized(req, session) {
 
 function sanitizeSessionForClient(session, profileRow = null) {
   if (!session) return null;
-  const owner =
-    Boolean(session.isOwner) && isOwnerIdentity(session.provider, session.providerId);
+  const owner = isOwnerIdentity(session.provider, session.providerId);
   return {
     accountKey: session.accountKey,
     role: owner ? 'admin' : session.role,
@@ -538,8 +537,7 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
   // GESTÃO DE ADMINS — EXCLUSIVO CHAVE MESTRA (OWNER STEAM ID)
   // =========================
   if (pathname === '/api/owner/admins') {
-    const isOwner =
-      Boolean(session?.isOwner) && isOwnerIdentity(session?.provider, session?.providerId);
+    const isOwner = Boolean(session && isOwnerIdentity(session.provider, session.providerId));
     if (!isOwner) {
       sendJson(res, 403, {
         ok: false,

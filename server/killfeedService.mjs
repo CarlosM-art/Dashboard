@@ -225,7 +225,14 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
       const beGuidMatch = line.match(BE_GUID_REGEX);
       if (beGuidMatch) {
         const [, , beSlot, name, beGuid] = beGuidMatch;
-        upsertIdentity({ name, beSlot, beGuid });
+        const byName = identityByName.get(name.trim());
+        if (byName) {
+          byName.beGuid = beGuid;
+          byName.beSlot = beSlot;
+          identityByBeSlot.set(beSlot, byName);
+        } else {
+          upsertIdentity({ name, beSlot, beGuid });
+        }
         continue;
       }
 
@@ -269,12 +276,14 @@ function parseConsoleKillFeed(logText, logFolderDateStr) {
         const timeStr = utcTimeToBrasilia(rawTimeStr);
         const playerName = rawName.trim();
         const idInfo =
-          identityByBeSlot.get(beSlot) ||
-          identityByName.get(playerName) || {
+          identityByName.get(playerName) ||
+          identityByBeSlot.get(beSlot) || {
             bohemiaGuid: null,
             beGuid: null,
             platformId: null,
           };
+        identityByBeSlot.delete(beSlot);
+        if (idInfo.rpl) identityByRpl.delete(idInfo.rpl);
         connSeq += 1;
         connectionEvents.push({
           id: `${logFolderDateStr}-conn-${connSeq}`,
