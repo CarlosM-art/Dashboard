@@ -169,6 +169,7 @@ export function setSessionCookie(req, res, sessionData) {
     jti: crypto.randomUUID(),
     accountKey: sessionData.accountKey,
     role: sessionData.role === 'admin' ? 'admin' : 'player',
+    isOwner: Boolean(sessionData.isOwner),
     staffVerified: Boolean(sessionData.staffVerified),
     provider: sessionData.provider || 'local',
     providerId: sessionData.providerId || '',

@@ -53,11 +53,15 @@
 - `tickets` (`PK id`, `INDEX author_id`) 1:N `ticket_messages` (`PK id`, `INDEX ticket_id`).
 - `revoked_sessions` (`PK jti`): blacklist de sessões encerradas no logout.
 - `security_audit_logs` (`PK id`): auditoria de logins, falhas admin e logouts (retém últimos 2000 eventos).
+- `portal_admins` (`PK id`, `UNIQUE(provider, provider_id)`): admins adicionados pela Chave Mestra (Owner SteamID `76561198874971152`).
+- `player_friends` (`PK id`, `UNIQUE(owner_account_key, friend_account_key)`): amizades e pedidos pendentes entre operadores.
 
 ## 5. Funcionalidades Implementadas (Fase Alpha)
 - Telemetria A2S em tempo real + Killfeed UK vs RUS + Ranking real Top 5 na Home.
 - Login via **Steam OpenID 2.0** (ativo), **Discord OAuth2** (pronto no código) e **Admin via `STAFF_API_KEY`**.
-- Controle de Admins por `STEAM_ADMIN_IDS` (`76561198874971152`, `76561198662391381`).
+- **Chave Mestra (Owner SteamID `76561198874971152`):** hierarquia máxima imutável; somente o Owner gerencia admins via **Admin → Gerenciar Admins (Chave Mestra)** (`/api/owner/admins`).
+- **Sistema de Amigos no Dashboard:** busca de jogadores, pedidos Aceitar/Recusar e status em tempo real **`JOGANDO`** quando o amigo está online no servidor MCB (`/api/friends/*`).
+- **Top Global de Players:** ranking geral acumulado no SQLite + alternador para **Sessão Atual** na Home (`/api/leaderboard/global`).
 - Dashboard do player com XP/patente real, Arma Favorita salva no SQLite e sincronização automática (SteamID64) ou via `!vincular` no chat.
 - Sistema de Tickets (membros veem só os próprios; Admins gerenciam todos em **Admin → Tickets Abertos**).
 - Área Staff/Admin: Logs de conexão/GUID, Chat UK/RUS ao vivo, Logs do Console com diagnóstico de crash + exportação PDF, moderação RCON (Kick/Ban/Unban) e avisos in-game (Só Chat / Pop-up / Ambos).

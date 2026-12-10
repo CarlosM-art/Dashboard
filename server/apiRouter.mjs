@@ -24,9 +24,20 @@ import {
   updateTicketStatusForSession,
 } from './ticketsService.mjs';
 import {
+  OWNER_STEAM_ID,
+  addPortalAdminDb,
+  getFriendsAndRequestsDb,
+  getGlobalLeaderboardDb,
+  isOwnerIdentity,
   isSessionRevoked,
+  listPortalAdminsDb,
   recordSecurityAudit,
+  removeFriendDb,
+  removePortalAdminDb,
+  respondFriendRequestDb,
   revokeSessionJti,
+  searchRegisteredPlayersDb,
+  sendFriendRequestDb,
   upsertPlayerProfileFromSession,
   updatePlayerFavoriteWeaponDb,
 } from './database.mjs';
@@ -78,10 +89,13 @@ function isStaffAuthorized(req, session) {
 
 function sanitizeSessionForClient(session, profileRow = null) {
   if (!session) return null;
+  const owner =
+    Boolean(session.isOwner) && isOwnerIdentity(session.provider, session.providerId);
   return {
     accountKey: session.accountKey,
-    role: session.role,
-    staffVerified: Boolean(session.staffVerified),
+    role: owner ? 'admin' : session.role,
+    isOwner: owner,
+    staffVerified: owner || Boolean(session.staffVerified),
     provider: session.provider,
     providerId: session.providerId,
     nickname: profileRow?.nickname || session.nickname,
@@ -112,7 +126,7 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
 
   const method = (req.method || 'GET').toUpperCase();
   if (method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token, X-Staff-Key');
     res.statusCode = 204;
     res.end('');
@@ -172,6 +186,41 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
         error: safePublicError('killfeed', err),
         recentKills: [],
       });
+    }
+    return true;
+  }
+
+  // =========================
+  // TOP GLOBAL DE PLAYERS (SQLITE + STATUS ONLINE AO VIVO)
+  // =========================
+  if (pathname === '/api/leaderboard/global' && method === 'GET') {
+    try {
+      const rows = await getGlobalLeaderboardDb(25);
+      const staffData = await getStaffLogs(false).catch(() => null);
+      const onlineGuids = new Set(
+        (staffData?.sessionPlayers || [])
+          .filter((sp) => sp.status === 'online' && sp.bohemiaGuid)
+          .map((sp) => sp.bohemiaGuid)
+      );
+
+      const players = rows.map((r, idx) => ({
+        rankPosition: idx + 1,
+        accountKey: r.account_key,
+        nickname: r.in_game_nick || r.nickname,
+        avatarUrl: r.avatar_url || null,
+        faction: r.faction,
+        favoriteWeapon: r.favorite_weapon,
+        totalKills: Number(r.total_kills || 0),
+        totalDeaths: Number(r.total_deaths || 0),
+        totalHeadshots: Number(r.total_headshots || 0),
+        longestKillM: Number(r.longest_kill_m || 0),
+        totalXp: Number(r.total_xp || 0),
+        isPlayingNow: Boolean(r.bohemia_guid && onlineGuids.has(r.bohemia_guid)),
+      }));
+
+      sendJson(res, 200, { ok: true, players });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, players: [], error: safePublicError('leaderboard', err) });
     }
     return true;
   }
@@ -324,10 +373,12 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
     }
 
     const accountKey = `${profile.provider}:${profile.providerId}`;
+    const owner = Boolean(profile.isOwner) && isOwnerIdentity(profile.provider, profile.providerId);
     const newSession = setSessionCookie(req, res, {
       accountKey,
-      role: profile.isAdmin ? 'admin' : 'player',
-      staffVerified: Boolean(profile.isAdmin),
+      role: owner || profile.isAdmin ? 'admin' : 'player',
+      isOwner: owner,
+      staffVerified: Boolean(owner || profile.isAdmin),
       provider: profile.provider,
       providerId: profile.providerId,
       nickname: profile.nickname,
@@ -458,6 +509,251 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
       ok: true,
       user: sanitizeSessionForClient(session, updatedRow),
     });
+    return true;
+  }
+
+  // =========================
+  // GESTÃO DE ADMINS — EXCLUSIVO CHAVE MESTRA (OWNER STEAM ID)
+  // =========================
+  if (pathname === '/api/owner/admins') {
+    const isOwner =
+      Boolean(session?.isOwner) && isOwnerIdentity(session?.provider, session?.providerId);
+    if (!isOwner) {
+      sendJson(res, 403, {
+        ok: false,
+        error: 'Acesso exclusivo da Chave Mestra (Fundador MCB). Nenhum outro admin possui esta permissão.',
+      });
+      return true;
+    }
+
+    if (method === 'GET') {
+      const admins = await listPortalAdminsDb();
+      const envSteamAdmins = String(process.env.STEAM_ADMIN_IDS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s && s !== OWNER_STEAM_ID);
+      sendJson(res, 200, {
+        ok: true,
+        ownerSteamId: OWNER_STEAM_ID,
+        envSteamAdmins,
+        admins,
+      });
+      return true;
+    }
+
+    const csrf = verifyCsrf(req, session);
+    if (!csrf.ok) {
+      sendJson(res, 403, { ok: false, error: csrf.error });
+      return true;
+    }
+
+    const parsed = await readJsonBodySafe(req, 4096);
+    if (!parsed.ok) {
+      sendJson(res, parsed.status, { ok: false, error: parsed.error });
+      return true;
+    }
+
+    if (method === 'POST') {
+      const extraErr = rejectUnexpectedKeys(parsed.data, ['provider', 'providerId', 'label']);
+      if (extraErr) {
+        sendJson(res, 400, { ok: false, error: extraErr });
+        return true;
+      }
+      const provider = String(parsed.data.provider || 'steam').toLowerCase();
+      const providerId = sanitizeText(parsed.data.providerId, { min: 5, max: 32 });
+      const label = sanitizeText(parsed.data.label || 'Administrador MCB', { min: 2, max: 60 });
+      if (!['steam', 'discord'].includes(provider) || !providerId || !/^\d{5,32}$/.test(providerId)) {
+        sendJson(res, 400, {
+          ok: false,
+          error: 'Informe um SteamID64 ou Discord ID numérico válido.',
+        });
+        return true;
+      }
+
+      const result = await addPortalAdminDb({
+        provider,
+        providerId,
+        label: label || 'Administrador MCB',
+        addedBy: session.nickname,
+      });
+      if (result.ok) {
+        await recordSecurityAudit({
+          eventType: 'OWNER_ADMIN_ADDED',
+          accountKey: session.accountKey,
+          ip: clientIp,
+          userAgent: clientUa,
+          details: `${provider}:${providerId} (${label})`,
+        });
+      }
+      sendJson(res, result.ok ? 200 : 400, result);
+      return true;
+    }
+
+    if (method === 'DELETE') {
+      const extraErr = rejectUnexpectedKeys(parsed.data, ['provider', 'providerId']);
+      if (extraErr) {
+        sendJson(res, 400, { ok: false, error: extraErr });
+        return true;
+      }
+      const provider = String(parsed.data.provider || 'steam').toLowerCase();
+      const providerId = sanitizeText(parsed.data.providerId, { min: 5, max: 32 });
+      if (!['steam', 'discord'].includes(provider) || !providerId) {
+        sendJson(res, 400, { ok: false, error: 'Parâmetros inválidos.' });
+        return true;
+      }
+      const result = await removePortalAdminDb({ provider, providerId });
+      if (result.ok) {
+        await recordSecurityAudit({
+          eventType: 'OWNER_ADMIN_REMOVED',
+          accountKey: session.accountKey,
+          ip: clientIp,
+          userAgent: clientUa,
+          details: `${provider}:${providerId}`,
+        });
+      }
+      sendJson(res, result.ok ? 200 : 400, result);
+      return true;
+    }
+
+    sendJson(res, 405, { ok: false, error: 'Método não permitido.' });
+    return true;
+  }
+
+  // =========================
+  // SISTEMA DE AMIGOS + STATUS AO VIVO NO SERVIDOR
+  // =========================
+  if (pathname === '/api/friends' && method === 'GET') {
+    if (!session) {
+      sendJson(res, 401, { ok: false, error: 'Faça login para ver seus amigos.' });
+      return true;
+    }
+    try {
+      const [{ rels, profileMap, linkMap }, staffData, a2s] = await Promise.all([
+        getFriendsAndRequestsDb(session.accountKey),
+        getStaffLogs(false).catch(() => null),
+        getLiveMcbServerStatus(false).catch(() => null),
+      ]);
+
+      const liveByGuid = new Map();
+      for (const sp of staffData?.sessionPlayers || []) {
+        if (sp.bohemiaGuid) liveByGuid.set(sp.bohemiaGuid, sp);
+      }
+
+      const friends = [];
+      const incomingRequests = [];
+      const outgoingRequests = [];
+
+      for (const r of rels) {
+        const isRequester = r.owner_account_key === session.accountKey;
+        const otherKey = isRequester ? r.friend_account_key : r.owner_account_key;
+        const prof = profileMap.get(otherKey);
+        if (!prof) continue;
+
+        const link = linkMap.get(otherKey);
+        const live = link?.bohemia_guid ? liveByGuid.get(link.bohemia_guid) : null;
+        const isPlayingNow = Boolean(live && live.status === 'online');
+
+        const entry = {
+          accountKey: otherKey,
+          nickname: live?.playerName || link?.in_game_nick || prof.nickname,
+          avatarUrl: prof.avatar_url || null,
+          faction: prof.faction,
+          totalXp: Number(prof.total_xp || 0),
+          totalKills: Number(prof.total_kills || 0),
+          totalDeaths: Number(prof.total_deaths || 0),
+          isPlayingNow,
+          currentMap: isPlayingNow ? a2s?.map || 'Servidor MCB' : null,
+          lastSeenTime: live?.lastSeenTime || null,
+          createdAt: r.created_at,
+        };
+
+        if (r.status === 'accepted') {
+          friends.push(entry);
+        } else if (isRequester) {
+          outgoingRequests.push(entry);
+        } else {
+          incomingRequests.push(entry);
+        }
+      }
+
+      friends.sort((a, b) => Number(b.isPlayingNow) - Number(a.isPlayingNow) || b.totalXp - a.totalXp);
+
+      sendJson(res, 200, { ok: true, friends, incomingRequests, outgoingRequests });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: safePublicError('friends-list', err) });
+    }
+    return true;
+  }
+
+  if (pathname === '/api/friends/search' && method === 'GET') {
+    if (!session) {
+      sendJson(res, 401, { ok: false, error: 'Faça login para buscar jogadores.' });
+      return true;
+    }
+    const q = sanitizeText(url.searchParams.get('q') || '', { min: 1, max: 40 });
+    if (!q) {
+      sendJson(res, 200, { ok: true, results: [] });
+      return true;
+    }
+    const results = await searchRegisteredPlayersDb(q, session.accountKey);
+    sendJson(res, 200, { ok: true, results });
+    return true;
+  }
+
+  if (
+    (pathname === '/api/friends/request' ||
+      pathname === '/api/friends/respond' ||
+      pathname === '/api/friends/remove') &&
+    method === 'POST'
+  ) {
+    if (!session) {
+      sendJson(res, 401, { ok: false, error: 'Faça login primeiro.' });
+      return true;
+    }
+    const csrf = verifyCsrf(req, session);
+    if (!csrf.ok) {
+      sendJson(res, 403, { ok: false, error: csrf.error });
+      return true;
+    }
+    const parsed = await readJsonBodySafe(req, 4096);
+    if (!parsed.ok) {
+      sendJson(res, parsed.status, { ok: false, error: parsed.error });
+      return true;
+    }
+
+    if (pathname === '/api/friends/request') {
+      const targetAccountKey = sanitizeText(parsed.data.targetAccountKey, { min: 3, max: 120 });
+      if (!targetAccountKey) {
+        sendJson(res, 400, { ok: false, error: 'Jogador alvo inválido.' });
+        return true;
+      }
+      const result = await sendFriendRequestDb(session.accountKey, targetAccountKey);
+      sendJson(res, result.ok ? 200 : 400, result);
+      return true;
+    }
+
+    if (pathname === '/api/friends/respond') {
+      const requesterAccountKey = sanitizeText(parsed.data.requesterAccountKey, {
+        min: 3,
+        max: 120,
+      });
+      const action = parsed.data.action === 'accept' ? 'accept' : 'reject';
+      if (!requesterAccountKey) {
+        sendJson(res, 400, { ok: false, error: 'Pedido inválido.' });
+        return true;
+      }
+      const result = await respondFriendRequestDb(session.accountKey, requesterAccountKey, action);
+      sendJson(res, result.ok ? 200 : 400, result);
+      return true;
+    }
+
+    const otherAccountKey = sanitizeText(parsed.data.otherAccountKey, { min: 3, max: 120 });
+    if (!otherAccountKey) {
+      sendJson(res, 400, { ok: false, error: 'Conta inválida.' });
+      return true;
+    }
+    const result = await removeFriendDb(session.accountKey, otherAccountKey);
+    sendJson(res, 200, result);
     return true;
   }
 

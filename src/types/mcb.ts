@@ -230,6 +230,7 @@ export interface PlayerProfile {
   nickname: string;
   password: string;
   role: UserRole;
+  isOwner?: boolean;
   callsign: string;
   faction: 'UK — Ucrânia' | 'RUS — Rússia';
   avatarCode: string;
@@ -314,6 +315,55 @@ export interface PlayerGameSyncData {
   pendingCommand?: string | null;
   hint?: string;
   error?: string;
+}
+
+export interface PortalAdminRecord {
+  id: number;
+  provider: 'steam' | 'discord';
+  provider_id: string;
+  label: string;
+  added_by: string;
+  created_at: string;
+}
+
+export interface FriendEntry {
+  accountKey: string;
+  nickname: string;
+  avatarUrl: string | null;
+  faction: string;
+  totalXp: number;
+  totalKills: number;
+  totalDeaths: number;
+  isPlayingNow: boolean;
+  currentMap: string | null;
+  lastSeenTime: string | null;
+  createdAt: string;
+}
+
+export interface FriendSearchResult {
+  accountKey: string;
+  provider: string;
+  nickname: string;
+  avatarUrl: string | null;
+  faction: string;
+  totalXp: number;
+  totalKills: number;
+  totalDeaths: number;
+}
+
+export interface GlobalLeaderboardPlayer {
+  rankPosition: number;
+  accountKey: string;
+  nickname: string;
+  avatarUrl: string | null;
+  faction: string;
+  favoriteWeapon: string;
+  totalKills: number;
+  totalDeaths: number;
+  totalHeadshots: number;
+  longestKillM: number;
+  totalXp: number;
+  isPlayingNow: boolean;
 }
 
 export interface ServerLiveStatus {

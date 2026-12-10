@@ -15,18 +15,20 @@ import {
   Users,
 } from 'lucide-react';
 import { useServer } from '../../context/ServerContext';
-import { calculateKdRatio } from '../../data/progressionData';
+import { calculateKdRatio, computeProgressFromTotalXp } from '../../data/progressionData';
 
 export const HomeTab: React.FC = () => {
   const {
     serverStatus,
     killfeed,
+    globalLeaderboard,
     currentUser,
     setActiveTab,
     openAuthModal,
     pushToast,
   } = useServer();
   const [copiedHeroIp, setCopiedHeroIp] = useState(false);
+  const [rankingTab, setRankingTab] = useState<'global' | 'session'>('global');
 
   const liveTopOperators = (killfeed?.topKillers ?? []).slice(0, 5);
 
@@ -389,24 +391,134 @@ export const HomeTab: React.FC = () => {
         </div>
       </section>
 
-      {/* QUADRO DE HONRA AO VIVO (TOP OPERADORES REAIS DA SESSÃO) */}
+      {/* TOP GLOBAL DE PLAYERS (SQLITE) + TOP SESSÃO ATUAL */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="hud-card rounded-lg p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div className="hud-card rounded-lg p-6 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <div className="font-mono text-xs uppercase tracking-widest text-[#F59E0B] flex items-center gap-1.5">
-                <Target className="w-4 h-4" /> RANKING REAL AO VIVO DO SERVIDOR
+                <Target className="w-4 h-4" /> RANKING OFICIAL DO SERVIDOR MCB
               </div>
               <h2 className="font-display font-bold text-2xl text-white">
-                MELHORES OPERADORES NA SESSÃO ATUAL
+                {rankingTab === 'global'
+                  ? 'TOP GLOBAL DE PLAYERS (GERAL)'
+                  : 'MELHORES OPERADORES NA SESSÃO ATUAL'}
               </h2>
             </div>
-            <span className="font-mono text-xs text-slate-400">
-              Dados 100% reais extraídos dos logs oficiais do servidor MCB
-            </span>
+
+            <div className="flex items-center gap-1 bg-[#0B0E11] p-1 rounded border border-[#232B35] self-start md:self-auto">
+              <button
+                type="button"
+                onClick={() => setRankingTab('global')}
+                className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
+                  rankingTab === 'global'
+                    ? 'bg-[#F59E0B] text-[#0B0E11]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Top Global ({globalLeaderboard.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRankingTab('session')}
+                className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
+                  rankingTab === 'session'
+                    ? 'bg-[#4B6B43] text-white'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Sessão Atual ({liveTopOperators.length})
+              </button>
+            </div>
           </div>
 
-          {liveTopOperators.length === 0 ? (
+          {rankingTab === 'global' ? (
+            globalLeaderboard.length === 0 ? (
+              <div className="bg-[#0B0E11] border border-[#232B35] rounded-lg p-6 text-center font-mono text-xs text-slate-400">
+                Nenhum operador cadastrado no Top Global ainda. Faça login pela Steam ou Discord e
+                sincronize sua conta para estrear o ranking!
+              </div>
+            ) : (
+              <div className="overflow-x-auto border border-[#232B35] rounded-lg">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#0B0E11] border-b border-[#232B35] font-mono text-[11px] uppercase text-slate-400">
+                      <th className="py-3 px-4">#</th>
+                      <th className="py-3 px-4">Operador</th>
+                      <th className="py-3 px-4">Patente / Nível</th>
+                      <th className="py-3 px-4">Kills / Deaths</th>
+                      <th className="py-3 px-4">K/D</th>
+                      <th className="py-3 px-4">HS</th>
+                      <th className="py-3 px-4">Arma Favorita</th>
+                      <th className="py-3 px-4 text-right">XP Global</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#232B35] text-xs sm:text-sm">
+                    {globalLeaderboard.slice(0, 15).map((op) => {
+                      const prog = computeProgressFromTotalXp(op.totalXp);
+                      return (
+                        <tr key={op.accountKey} className="hover:bg-[#1A212B]/60">
+                          <td className="py-3 px-4 font-mono font-bold text-[#F59E0B]">
+                            #{op.rankPosition}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2.5">
+                              {op.avatarUrl ? (
+                                <img
+                                  src={op.avatarUrl}
+                                  alt={op.nickname}
+                                  className="w-7 h-7 rounded object-cover border border-[#232B35]"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded bg-[#0B0E11] border border-[#232B35] flex items-center justify-center font-mono text-[10px] text-[#06B6D4]">
+                                  {op.nickname.slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                              <div>
+                                <div className="font-semibold text-white flex items-center gap-1.5">
+                                  {op.rankPosition === 1 && (
+                                    <Medal className="w-3.5 h-3.5 text-[#F59E0B]" />
+                                  )}
+                                  {op.nickname}
+                                  {op.isPlayingNow && (
+                                    <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300">
+                                      JOGANDO
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="font-mono text-[10px] text-slate-500">
+                                  {op.faction}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs">
+                            <span className="text-[#06B6D4] font-semibold">Nv.{prog.level}</span>{' '}
+                            <span className="text-slate-300">{prog.rank}</span>
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs text-slate-200">
+                            {op.totalKills} / {op.totalDeaths}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs text-[#06B6D4] font-semibold">
+                            {calculateKdRatio(op.totalKills, op.totalDeaths)}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs text-emerald-300">
+                            {op.totalHeadshots}
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-300 truncate max-w-[160px]">
+                            {op.favoriteWeapon}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs text-right font-bold text-[#F59E0B]">
+                            {op.totalXp.toLocaleString('pt-BR')} XP
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : liveTopOperators.length === 0 ? (
             <div className="bg-[#0B0E11] border border-[#232B35] rounded-lg p-6 text-center font-mono text-xs text-slate-400">
               Aguardando os primeiros abates reais da sessão atual no servidor Arma Reforger...
             </div>

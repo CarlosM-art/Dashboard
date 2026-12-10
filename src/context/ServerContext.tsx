@@ -7,6 +7,7 @@ import {
   checkRconStatusApi,
   createSupportTicketApi,
   exchangeOAuthTicket,
+  fetchGlobalLeaderboardApi,
   fetchInitialPortalState,
   fetchLiveKillfeedApi,
   fetchLiveServerA2S,
@@ -37,6 +38,7 @@ import {
 import type { RconActionResult } from '../services/serverApi';
 import {
   AuditLogEntry,
+  GlobalLeaderboardPlayer,
   LiveKillfeedData,
   OAuthProvidersStatus,
   PlayerGameSyncData,
@@ -76,6 +78,8 @@ interface ServerContextValue {
   refreshStaffLogs: () => Promise<void>;
   lockStaffLogs: () => void;
   rconStatus: RconActionResult | null;
+  csrfToken: string;
+  globalLeaderboard: GlobalLeaderboardPlayer[];
   oauthProviders: OAuthProvidersStatus | null;
   playerGameSync: PlayerGameSyncData | null;
   isSyncingPlayer: boolean;
@@ -149,6 +153,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [consoleLogs, setConsoleLogs] = useState<StaffConsoleLogsData | null>(null);
   const [isSyncingStaff, setIsSyncingStaff] = useState(false);
   const [rconStatus, setRconStatus] = useState<RconActionResult | null>(null);
+  const [globalLeaderboard, setGlobalLeaderboard] = useState<GlobalLeaderboardPlayer[]>([]);
   const [oauthProviders, setOauthProviders] = useState<OAuthProvidersStatus | null>(null);
   const [playerGameSync, setPlayerGameSync] = useState<PlayerGameSyncData | null>(null);
   const [isSyncingPlayer, setIsSyncingPlayer] = useState(false);
@@ -212,11 +217,12 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sessionStorage.removeItem('mcb_staff_key_session');
 
       // Valida sessão real no servidor via Cookie HttpOnly assinado
-      const [serverSession, live, kf, providers] = await Promise.all([
+      const [serverSession, live, kf, providers, globalLb] = await Promise.all([
         fetchServerSessionApi(),
         fetchLiveServerA2S(false),
         fetchLiveKillfeedApi(false),
         fetchOAuthProvidersStatus(),
+        fetchGlobalLeaderboardApi(),
       ]);
 
       if (mounted && serverSession?.csrfToken) {
@@ -225,6 +231,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (mounted && live) setServerStatus(live);
       if (mounted && kf) setKillfeed(kf);
       if (mounted && providers) setOauthProviders(providers);
+      if (mounted) setGlobalLeaderboard(globalLb);
 
       if (mounted && serverSession?.authenticated && serverSession.user) {
         const su = serverSession.user;
@@ -292,14 +299,16 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
 
     const intervalId = window.setInterval(async () => {
-      const [live, kf, loadedTickets] = await Promise.all([
+      const [live, kf, loadedTickets, globalLb] = await Promise.all([
         fetchLiveServerA2S(false),
         fetchLiveKillfeedApi(false),
         fetchSupportTickets(),
+        fetchGlobalLeaderboardApi(),
       ]);
       if (mounted && live) setServerStatus(live);
       if (mounted && kf) setKillfeed(kf);
       if (mounted) setTickets(loadedTickets);
+      if (mounted) setGlobalLeaderboard(globalLb);
     }, 12000);
 
     return () => {
@@ -941,6 +950,8 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         refreshStaffLogs,
         lockStaffLogs,
         rconStatus,
+        csrfToken,
+        globalLeaderboard,
         oauthProviders,
         playerGameSync,
         isSyncingPlayer,

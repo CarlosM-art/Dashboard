@@ -11,6 +11,12 @@ const LEGACY_LINKS_PATH = path.resolve(__dirname, '../.mcb-player-links.json');
 let dbPromise = null;
 let dbInstance = null;
 
+export const OWNER_STEAM_ID = (process.env.OWNER_STEAM_ID || '76561198874971152').trim();
+
+export function isOwnerIdentity(provider, providerId) {
+  return provider === 'steam' && String(providerId || '').trim() === OWNER_STEAM_ID;
+}
+
 function nowBrasiliaDate() {
   return new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
@@ -126,10 +132,31 @@ function initSchema(db) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS portal_admins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      provider TEXT NOT NULL,
+      provider_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      added_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(provider, provider_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS player_friends (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_account_key TEXT NOT NULL,
+      friend_account_key TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      UNIQUE(owner_account_key, friend_account_key)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_tickets_author ON tickets(author_id);
     CREATE INDEX IF NOT EXISTS idx_ticket_messages_ticket ON ticket_messages(ticket_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_player_links_guid_unique ON player_links(bohemia_guid);
     CREATE INDEX IF NOT EXISTS idx_security_audit_created ON security_audit_logs(id);
+    CREATE INDEX IF NOT EXISTS idx_friends_owner ON player_friends(owner_account_key);
+    CREATE INDEX IF NOT EXISTS idx_friends_target ON player_friends(friend_account_key);
   `);
 }
 
@@ -450,4 +477,214 @@ export async function recordSecurityAudit({ eventType, accountKey = null, ip = n
   } catch {
     // falha de auditoria não derruba requisição
   }
+}
+
+// =========================
+// GESTÃO DE ADMINISTRADORES (CHAVE MESTRA OWNER)
+// =========================
+
+export async function isDynamicAdminInDb(provider, providerId) {
+  if (!provider || !providerId) return false;
+  const db = await getDb();
+  const row = queryOne(
+    db,
+    'SELECT id FROM portal_admins WHERE provider = ? AND provider_id = ?',
+    [String(provider).toLowerCase(), String(providerId).trim()]
+  );
+  return Boolean(row);
+}
+
+export async function listPortalAdminsDb() {
+  const db = await getDb();
+  return queryAll(db, 'SELECT id, provider, provider_id, label, added_by, created_at FROM portal_admins ORDER BY id DESC');
+}
+
+export async function addPortalAdminDb({ provider, providerId, label, addedBy }) {
+  const db = await getDb();
+  const cleanProvider = String(provider || 'steam').toLowerCase();
+  const cleanId = String(providerId || '').trim();
+  const cleanLabel = String(label || 'Admin MCB').trim().slice(0, 60);
+
+  if (cleanProvider === 'steam' && cleanId === OWNER_STEAM_ID) {
+    return { ok: false, error: 'Este SteamID já é o Fundador (Chave Mestra) do portal.' };
+  }
+
+  db.run(
+    `INSERT OR REPLACE INTO portal_admins (provider, provider_id, label, added_by, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [cleanProvider, cleanId, cleanLabel, String(addedBy || 'Owner'), nowBrasiliaDateTime()]
+  );
+
+  // Atualiza role no perfil se o usuário já tiver conta no SQLite
+  const accountKey = `${cleanProvider}:${cleanId}`;
+  db.run('UPDATE player_profiles SET role = ? WHERE account_key = ?', ['admin', accountKey]);
+  persistDb(db);
+  return { ok: true, admins: await listPortalAdminsDb() };
+}
+
+export async function removePortalAdminDb({ provider, providerId }) {
+  const cleanProvider = String(provider || '').toLowerCase();
+  const cleanId = String(providerId || '').trim();
+
+  if (cleanProvider === 'steam' && cleanId === OWNER_STEAM_ID) {
+    return { ok: false, error: 'Não é possível remover o Fundador (Chave Mestra).' };
+  }
+
+  const db = await getDb();
+  db.run('DELETE FROM portal_admins WHERE provider = ? AND provider_id = ?', [
+    cleanProvider,
+    cleanId,
+  ]);
+  const accountKey = `${cleanProvider}:${cleanId}`;
+  db.run('UPDATE player_profiles SET role = ? WHERE account_key = ?', ['player', accountKey]);
+  persistDb(db);
+  return { ok: true, admins: await listPortalAdminsDb() };
+}
+
+// =========================
+// AMIGOS & TOP GLOBAL DE PLAYERS
+// =========================
+
+export async function searchRegisteredPlayersDb(queryText, excludeAccountKey) {
+  const db = await getDb();
+  const q = `%${String(queryText || '').trim().toLowerCase()}%`;
+  const rows = queryAll(
+    db,
+    `SELECT account_key, provider, nickname, avatar_url, faction, total_xp, total_kills, total_deaths
+     FROM player_profiles
+     WHERE account_key != ? AND provider != 'admin_key' AND LOWER(nickname) LIKE ?
+     ORDER BY total_xp DESC LIMIT 15`,
+    [excludeAccountKey || '', q]
+  );
+  return rows.map((r) => ({
+    accountKey: r.account_key,
+    provider: r.provider,
+    nickname: r.nickname,
+    avatarUrl: r.avatar_url || null,
+    faction: r.faction,
+    totalXp: Number(r.total_xp || 0),
+    totalKills: Number(r.total_kills || 0),
+    totalDeaths: Number(r.total_deaths || 0),
+  }));
+}
+
+export async function sendFriendRequestDb(ownerKey, targetKey) {
+  if (!ownerKey || !targetKey || ownerKey === targetKey) {
+    return { ok: false, error: 'Não é possível adicionar a si mesmo.' };
+  }
+  const db = await getDb();
+  const targetExists = queryOne(
+    db,
+    'SELECT account_key, nickname FROM player_profiles WHERE account_key = ?',
+    [targetKey]
+  );
+  if (!targetExists) {
+    return { ok: false, error: 'Jogador não encontrado no portal.' };
+  }
+
+  const existing = queryOne(
+    db,
+    `SELECT * FROM player_friends
+     WHERE (owner_account_key = ? AND friend_account_key = ?)
+        OR (owner_account_key = ? AND friend_account_key = ?)`,
+    [ownerKey, targetKey, targetKey, ownerKey]
+  );
+
+  if (existing) {
+    if (existing.status === 'accepted') {
+      return { ok: false, error: 'Vocês já são amigos no portal.' };
+    }
+    if (existing.owner_account_key === targetKey) {
+      // Se o outro já mandou pedido, aceita automaticamente!
+      db.run('UPDATE player_friends SET status = ? WHERE id = ?', ['accepted', existing.id]);
+      persistDb(db);
+      return { ok: true, autoAccepted: true, targetNick: targetExists.nickname };
+    }
+    return { ok: false, error: 'Pedido de amizade já enviado e aguardando resposta.' };
+  }
+
+  db.run(
+    `INSERT INTO player_friends (owner_account_key, friend_account_key, status, created_at)
+     VALUES (?, ?, 'pending', ?)`,
+    [ownerKey, targetKey, nowBrasiliaDateTime()]
+  );
+  persistDb(db);
+  return { ok: true, autoAccepted: false, targetNick: targetExists.nickname };
+}
+
+export async function respondFriendRequestDb(currentKey, requesterKey, action) {
+  const db = await getDb();
+  const row = queryOne(
+    db,
+    `SELECT id FROM player_friends
+     WHERE owner_account_key = ? AND friend_account_key = ? AND status = 'pending'`,
+    [requesterKey, currentKey]
+  );
+  if (!row) {
+    return { ok: false, error: 'Pedido de amizade não encontrado.' };
+  }
+  if (action === 'accept') {
+    db.run('UPDATE player_friends SET status = ? WHERE id = ?', ['accepted', row.id]);
+  } else {
+    db.run('DELETE FROM player_friends WHERE id = ?', [row.id]);
+  }
+  persistDb(db);
+  return { ok: true };
+}
+
+export async function removeFriendDb(currentKey, otherKey) {
+  const db = await getDb();
+  db.run(
+    `DELETE FROM player_friends
+     WHERE (owner_account_key = ? AND friend_account_key = ?)
+        OR (owner_account_key = ? AND friend_account_key = ?)`,
+    [currentKey, otherKey, otherKey, currentKey]
+  );
+  persistDb(db);
+  return { ok: true };
+}
+
+export async function getFriendsAndRequestsDb(currentKey) {
+  const db = await getDb();
+  const rels = queryAll(
+    db,
+    `SELECT * FROM player_friends
+     WHERE owner_account_key = ? OR friend_account_key = ?
+     ORDER BY id DESC`,
+    [currentKey, currentKey]
+  );
+
+  const otherKeys = new Set();
+  for (const r of rels) {
+    otherKeys.add(r.owner_account_key === currentKey ? r.friend_account_key : r.owner_account_key);
+  }
+
+  const profileMap = new Map();
+  const linkMap = new Map();
+  for (const k of otherKeys) {
+    const p = queryOne(db, 'SELECT * FROM player_profiles WHERE account_key = ?', [k]);
+    if (p) profileMap.set(k, p);
+    const l = queryOne(db, 'SELECT * FROM player_links WHERE account_key = ?', [k]);
+    if (l) linkMap.set(k, l);
+  }
+
+  return { rels, profileMap, linkMap };
+}
+
+export async function getGlobalLeaderboardDb(limit = 25) {
+  const db = await getDb();
+  const safeLimit = Math.min(50, Math.max(1, Number(limit || 25)));
+  const rows = queryAll(
+    db,
+    `SELECT p.account_key, p.nickname, p.avatar_url, p.faction, p.favorite_weapon,
+            p.total_kills, p.total_deaths, p.total_headshots, p.longest_kill_m, p.total_xp,
+            l.bohemia_guid, l.in_game_nick
+     FROM player_profiles p
+     LEFT JOIN player_links l ON l.account_key = p.account_key
+     WHERE p.provider != 'admin_key'
+     ORDER BY p.total_xp DESC, p.total_kills DESC, p.total_headshots DESC
+     LIMIT ?`,
+    [safeLimit]
+  );
+  return rows;
 }

@@ -9,11 +9,15 @@ import {
 import {
   AuditLogEntry,
   ExternalAuthProfile,
+  FriendEntry,
+  FriendSearchResult,
+  GlobalLeaderboardPlayer,
   LiveKillfeedData,
   OAuthProvidersStatus,
   PlayerGameSyncData,
   PlayerLinkCodeResponse,
   PlayerProfile,
+  PortalAdminRecord,
   ServerLiveStatus,
   SimulatedMatchSummary,
   StaffConsoleLogsData,
@@ -494,6 +498,7 @@ export interface ServerPersistedProfile {
 export interface ServerSessionUser {
   accountKey: string;
   role: UserRole;
+  isOwner?: boolean;
   staffVerified: boolean;
   provider: 'discord' | 'steam' | 'admin_key' | 'local';
   providerId: string;
@@ -917,6 +922,139 @@ export function applyGameSyncToPlayer(
   return { updatedUser: { ...user }, db };
 }
 
+export async function fetchGlobalLeaderboardApi(): Promise<GlobalLeaderboardPlayer[]> {
+  try {
+    const res = await fetch('/api/leaderboard/global', { cache: 'no-store' });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { ok: boolean; players?: GlobalLeaderboardPlayer[] };
+    return json.ok && Array.isArray(json.players) ? json.players : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchOwnerAdminsApi(): Promise<{
+  ok: boolean;
+  ownerSteamId?: string;
+  envSteamAdmins?: string[];
+  admins?: PortalAdminRecord[];
+  error?: string;
+}> {
+  const res = await fetch('/api/owner/admins', { cache: 'no-store', credentials: 'include' });
+  return (await res.json()) as {
+    ok: boolean;
+    ownerSteamId?: string;
+    envSteamAdmins?: string[];
+    admins?: PortalAdminRecord[];
+    error?: string;
+  };
+}
+
+export async function addOwnerAdminApi(
+  csrfToken: string,
+  payload: { provider: 'steam' | 'discord'; providerId: string; label: string }
+): Promise<{ ok: boolean; admins?: PortalAdminRecord[]; error?: string }> {
+  const res = await fetch('/api/owner/admins', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(payload),
+  });
+  return (await res.json()) as { ok: boolean; admins?: PortalAdminRecord[]; error?: string };
+}
+
+export async function removeOwnerAdminApi(
+  csrfToken: string,
+  payload: { provider: 'steam' | 'discord'; providerId: string }
+): Promise<{ ok: boolean; admins?: PortalAdminRecord[]; error?: string }> {
+  const res = await fetch('/api/owner/admins', {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(payload),
+  });
+  return (await res.json()) as { ok: boolean; admins?: PortalAdminRecord[]; error?: string };
+}
+
+export async function fetchFriendsApi(): Promise<{
+  ok: boolean;
+  friends: FriendEntry[];
+  incomingRequests: FriendEntry[];
+  outgoingRequests: FriendEntry[];
+}> {
+  try {
+    const res = await fetch('/api/friends', { cache: 'no-store', credentials: 'include' });
+    if (!res.ok) return { ok: false, friends: [], incomingRequests: [], outgoingRequests: [] };
+    return (await res.json()) as {
+      ok: boolean;
+      friends: FriendEntry[];
+      incomingRequests: FriendEntry[];
+      outgoingRequests: FriendEntry[];
+    };
+  } catch {
+    return { ok: false, friends: [], incomingRequests: [], outgoingRequests: [] };
+  }
+}
+
+export async function searchFriendsApi(q: string): Promise<FriendSearchResult[]> {
+  try {
+    const res = await fetch(`/api/friends/search?q=${encodeURIComponent(q)}`, {
+      cache: 'no-store',
+      credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { ok: boolean; results?: FriendSearchResult[] };
+    return json.ok && Array.isArray(json.results) ? json.results : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function sendFriendRequestApi(
+  csrfToken: string,
+  targetAccountKey: string
+): Promise<{ ok: boolean; autoAccepted?: boolean; targetNick?: string; error?: string }> {
+  const res = await fetch('/api/friends/request', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ targetAccountKey }),
+  });
+  return (await res.json()) as {
+    ok: boolean;
+    autoAccepted?: boolean;
+    targetNick?: string;
+    error?: string;
+  };
+}
+
+export async function respondFriendRequestApi(
+  csrfToken: string,
+  requesterAccountKey: string,
+  action: 'accept' | 'reject'
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch('/api/friends/respond', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ requesterAccountKey, action }),
+  });
+  return (await res.json()) as { ok: boolean; error?: string };
+}
+
+export async function removeFriendApi(
+  csrfToken: string,
+  otherAccountKey: string
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch('/api/friends/remove', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ otherAccountKey }),
+  });
+  return (await res.json()) as { ok: boolean; error?: string };
+}
+
 export async function updateServerFavoriteWeaponApi(
   csrfToken: string,
   favoriteWeapon: string
@@ -947,7 +1085,8 @@ export function buildProfileFromServerSession(su: ServerSessionUser): PlayerProf
     nickname: su.nickname || (isAdmin ? 'Admin MCB' : 'Operador'),
     password: '',
     role: isAdmin ? 'admin' : 'player',
-    callsign: isAdmin ? 'COMANDO-HQ' : `${prefix}-${shortId}`,
+    isOwner: Boolean(su.isOwner),
+    callsign: su.isOwner ? 'FUNDADOR-01' : isAdmin ? 'COMANDO-HQ' : `${prefix}-${shortId}`,
     faction: sp?.faction || 'UK — Ucrânia',
     avatarCode: isAdmin ? 'HQ-01' : `${prefix}-${shortId.slice(-2)}`,
     level: prog.level,

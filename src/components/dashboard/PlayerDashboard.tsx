@@ -28,6 +28,7 @@ import {
   getRankForLevel,
 } from '../../data/progressionData';
 import { BadgeDefinition, BadgeRarity } from '../../types/mcb';
+import { FriendsPanel } from './FriendsPanel';
 
 function renderBadgeIcon(iconKey: BadgeDefinition['iconKey'], unlocked: boolean) {
   const cls = `w-6 h-6 ${unlocked ? 'text-current' : 'text-slate-500'}`;
@@ -203,7 +204,12 @@ export const PlayerDashboard: React.FC = () => {
                 <span className="font-mono text-xs text-slate-400">
                   CALLSIGN: <strong className="text-[#06B6D4]">{currentUser.callsign}</strong>
                 </span>
-                {currentUser.role === 'admin' && (
+                {currentUser.isOwner && (
+                  <span className="px-2 py-0.5 rounded bg-[#F59E0B]/25 border border-[#F59E0B] text-[#F59E0B] font-mono text-[11px] uppercase font-bold">
+                    Fundador • Chave Mestra
+                  </span>
+                )}
+                {currentUser.role === 'admin' && !currentUser.isOwner && (
                   <span className="px-2 py-0.5 rounded bg-[#EF4444]/20 border border-[#EF4444]/60 text-red-300 font-mono text-[11px] uppercase">
                     Credencial Admin
                   </span>
@@ -706,6 +712,9 @@ export const PlayerDashboard: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* AMIGOS & STATUS AO VIVO */}
+      <FriendsPanel />
 
       {/* RECOMPENSAS DE INSÍGNIAS */}
       <section className="hud-card rounded-lg p-6 space-y-6">

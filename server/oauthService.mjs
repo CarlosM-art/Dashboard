@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { loadLocalEnv } from './envLoader.mjs';
+import { isDynamicAdminInDb, isOwnerIdentity } from './database.mjs';
 
 loadLocalEnv();
 
@@ -186,13 +187,15 @@ export async function handleDiscordCallback(req, url) {
       : null;
 
     const adminIds = parseAdminIdList(process.env.DISCORD_ADMIN_IDS);
+    const isDynamicAdmin = await isDynamicAdminInDb('discord', discordId);
     const ticket = createAuthTicket({
       provider: 'discord',
       providerId: discordId,
       nickname: displayName,
       username: String(user.username || displayName),
       avatarUrl,
-      isAdmin: adminIds.includes(discordId),
+      isOwner: false,
+      isAdmin: adminIds.includes(discordId) || isDynamicAdmin,
     });
 
     return `${origin}/?oauth_ticket=${encodeURIComponent(ticket)}`;
@@ -314,6 +317,8 @@ export async function handleSteamCallback(req, url) {
     const steamId64 = steamIdMatch[1];
     const profile = await fetchSteamProfile(steamId64);
     const adminIds = parseAdminIdList(process.env.STEAM_ADMIN_IDS);
+    const isOwner = isOwnerIdentity('steam', steamId64);
+    const isDynamicAdmin = await isDynamicAdminInDb('steam', steamId64);
 
     const ticket = createAuthTicket({
       provider: 'steam',
@@ -321,7 +326,8 @@ export async function handleSteamCallback(req, url) {
       nickname: profile.nickname,
       username: profile.nickname,
       avatarUrl: profile.avatarUrl,
-      isAdmin: adminIds.includes(steamId64),
+      isOwner,
+      isAdmin: isOwner || adminIds.includes(steamId64) || isDynamicAdmin,
     });
 
     return `${origin}/?oauth_ticket=${encodeURIComponent(ticket)}`;

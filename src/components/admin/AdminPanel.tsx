@@ -4,6 +4,7 @@ import {
   Check,
   ClipboardList,
   Copy,
+  Crown,
   Filter,
   Inbox,
   MapPin,
@@ -23,6 +24,7 @@ import { calculateKdRatio } from '../../data/progressionData';
 import { OfficialServerPlayer, PlayerStatus } from '../../types/mcb';
 import { StaffLogsGate } from '../staff/StaffLogsGate';
 import { AdminTicketsTab } from './AdminTicketsTab';
+import { OwnerAdminsPanel } from './OwnerAdminsPanel';
 
 const BAN_REASONS = [
   'Uso de Cheats / Hack',
@@ -57,7 +59,7 @@ export const AdminPanel: React.FC = () => {
     pushToast,
   } = useServer();
 
-  const [adminSection, setAdminSection] = useState<'rcon' | 'tickets'>('rcon');
+  const [adminSection, setAdminSection] = useState<'rcon' | 'tickets' | 'owner-admins'>('rcon');
   const openTicketsCount = tickets.filter(
     (t) => t.status === 'Aberto' || t.status === 'Em Atendimento'
   ).length;
@@ -276,9 +278,26 @@ export const AdminPanel: React.FC = () => {
             </span>
           )}
         </button>
+
+        {currentUser.isOwner && (
+          <button
+            type="button"
+            onClick={() => setAdminSection('owner-admins')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded text-xs sm:text-sm font-semibold border transition-colors ${
+              adminSection === 'owner-admins'
+                ? 'bg-[#F59E0B]/25 text-amber-100 border-[#F59E0B]'
+                : 'bg-[#141920] text-amber-200 border-[#F59E0B]/40 hover:border-[#F59E0B]'
+            }`}
+          >
+            <Crown className="w-4 h-4 text-[#F59E0B]" />
+            Gerenciar Admins (Chave Mestra)
+          </button>
+        )}
       </div>
 
-      {adminSection === 'tickets' ? (
+      {adminSection === 'owner-admins' && currentUser.isOwner ? (
+        <OwnerAdminsPanel />
+      ) : adminSection === 'tickets' ? (
         <AdminTicketsTab embedded />
       ) : (
       <StaffLogsGate>
