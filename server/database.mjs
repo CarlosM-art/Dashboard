@@ -68,6 +68,7 @@ function initSchema(db) {
       last_session_kills INTEGER NOT NULL DEFAULT 0,
       last_session_deaths INTEGER NOT NULL DEFAULT 0,
       last_session_headshots INTEGER NOT NULL DEFAULT 0,
+      beta_tester_number INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -158,6 +159,23 @@ function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_friends_owner ON player_friends(owner_account_key);
     CREATE INDEX IF NOT EXISTS idx_friends_target ON player_friends(friend_account_key);
   `);
+
+  // Migração segura para bancos já existentes (adiciona coluna beta_tester_number)
+  const cols = queryAll(db, 'PRAGMA table_info(player_profiles)');
+  if (!cols.some((c) => c.name === 'beta_tester_number')) {
+    db.run('ALTER TABLE player_profiles ADD COLUMN beta_tester_number INTEGER');
+    // Atribui retroativamente aos primeiros 20 operadores já cadastrados
+    const existing = queryAll(
+      db,
+      "SELECT account_key FROM player_profiles WHERE provider != 'admin_key' ORDER BY rowid ASC LIMIT 20"
+    );
+    existing.forEach((r, idx) => {
+      db.run('UPDATE player_profiles SET beta_tester_number = ? WHERE account_key = ?', [
+        idx + 1,
+        r.account_key,
+      ]);
+    });
+  }
 }
 
 function migrateLegacyJsonIfNeeded(db) {
@@ -308,10 +326,22 @@ export async function upsertPlayerProfileFromSession(session) {
   const nowDt = nowBrasiliaDateTime();
 
   if (!existing) {
+    let betaNum = null;
+    if (session.provider !== 'admin_key') {
+      const countRow = queryOne(
+        db,
+        'SELECT COUNT(*) AS c FROM player_profiles WHERE beta_tester_number IS NOT NULL'
+      );
+      const used = Number(countRow?.c || 0);
+      if (used < 20) {
+        betaNum = used + 1;
+      }
+    }
+
     db.run(
       `INSERT INTO player_profiles
-        (account_key, provider, provider_id, role, nickname, avatar_url, faction, favorite_weapon, total_xp, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (account_key, provider, provider_id, role, nickname, avatar_url, faction, favorite_weapon, total_xp, beta_tester_number, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         session.accountKey,
         session.provider || 'local',
@@ -322,6 +352,7 @@ export async function upsertPlayerProfileFromSession(session) {
         'UK — Ucrânia',
         'M4A1 Block II SOPMOD 5.56mm',
         250,
+        betaNum,
         nowDate,
         nowDt,
       ]
@@ -330,14 +361,27 @@ export async function upsertPlayerProfileFromSession(session) {
     return queryOne(db, 'SELECT * FROM player_profiles WHERE account_key = ?', [session.accountKey]);
   }
 
+  let betaNum = existing.beta_tester_number ?? null;
+  if (betaNum === null && session.provider !== 'admin_key') {
+    const countRow = queryOne(
+      db,
+      'SELECT COUNT(*) AS c FROM player_profiles WHERE beta_tester_number IS NOT NULL'
+    );
+    const used = Number(countRow?.c || 0);
+    if (used < 20) {
+      betaNum = used + 1;
+    }
+  }
+
   db.run(
     `UPDATE player_profiles
-     SET role = ?, nickname = COALESCE(NULLIF(?, ''), nickname), avatar_url = COALESCE(?, avatar_url), updated_at = ?
+     SET role = ?, nickname = COALESCE(NULLIF(?, ''), nickname), avatar_url = COALESCE(?, avatar_url), beta_tester_number = COALESCE(beta_tester_number, ?), updated_at = ?
      WHERE account_key = ?`,
     [
       session.role === 'admin' ? 'admin' : existing.role,
       session.nickname || '',
       session.avatarUrl ?? null,
+      betaNum,
       nowDt,
       session.accountKey,
     ]
@@ -678,7 +722,7 @@ export async function getGlobalLeaderboardDb(limit = 25) {
     db,
     `SELECT p.account_key, p.nickname, p.avatar_url, p.faction, p.favorite_weapon,
             p.total_kills, p.total_deaths, p.total_headshots, p.longest_kill_m, p.total_xp,
-            l.bohemia_guid, l.in_game_nick
+            p.beta_tester_number, l.bohemia_guid, l.in_game_nick
      FROM player_profiles p
      LEFT JOIN player_links l ON l.account_key = p.account_key
      WHERE p.provider != 'admin_key'

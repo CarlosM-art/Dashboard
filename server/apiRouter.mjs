@@ -115,6 +115,8 @@ function sanitizeSessionForClient(session, profileRow = null) {
           hoursPlayed: Number(profileRow.hours_played || 0),
           matchesWon: Number(profileRow.matches_won || 0),
           matchesPlayed: Number(profileRow.matches_played || 0),
+          betaTesterNumber:
+            profileRow.beta_tester_number != null ? Number(profileRow.beta_tester_number) : null,
           createdAt: profileRow.created_at,
         }
       : null,
@@ -215,6 +217,7 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
         totalHeadshots: Number(r.total_headshots || 0),
         longestKillM: Number(r.longest_kill_m || 0),
         totalXp: Number(r.total_xp || 0),
+        betaTesterNumber: r.beta_tester_number != null ? Number(r.beta_tester_number) : null,
         isPlayingNow: Boolean(r.bohemia_guid && onlineGuids.has(r.bohemia_guid)),
       }));
 

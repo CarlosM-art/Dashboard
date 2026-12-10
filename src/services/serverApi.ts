@@ -492,6 +492,7 @@ export interface ServerPersistedProfile {
   hoursPlayed: number;
   matchesWon: number;
   matchesPlayed: number;
+  betaTesterNumber?: number | null;
   createdAt: string;
 }
 
@@ -1086,6 +1087,7 @@ export function buildProfileFromServerSession(su: ServerSessionUser): PlayerProf
     password: '',
     role: isAdmin ? 'admin' : 'player',
     isOwner: Boolean(su.isOwner),
+    betaTesterNumber: sp?.betaTesterNumber ?? null,
     callsign: su.isOwner ? 'FUNDADOR-01' : isAdmin ? 'COMANDO-HQ' : `${prefix}-${shortId}`,
     faction: sp?.faction || 'UK — Ucrânia',
     avatarCode: isAdmin ? 'HQ-01' : `${prefix}-${shortId.slice(-2)}`,
@@ -1132,6 +1134,7 @@ export function applyServerProfileToPlayer(
     rank: prog.rank,
     currentXp: prog.currentXp,
     nextLevelXp: prog.nextLevelXp,
+    betaTesterNumber: serverProfile.betaTesterNumber ?? user.betaTesterNumber ?? null,
     accountCreatedAt: serverProfile.createdAt || user.accountCreatedAt,
   };
   merged.unlockedBadgeIds = evaluateUnlockedBadges(merged);

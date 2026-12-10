@@ -231,6 +231,7 @@ export interface PlayerProfile {
   password: string;
   role: UserRole;
   isOwner?: boolean;
+  betaTesterNumber?: number | null;
   callsign: string;
   faction: 'UK — Ucrânia' | 'RUS — Rússia';
   avatarCode: string;
@@ -363,6 +364,7 @@ export interface GlobalLeaderboardPlayer {
   totalHeadshots: number;
   longestKillM: number;
   totalXp: number;
+  betaTesterNumber?: number | null;
   isPlayingNow: boolean;
 }
 

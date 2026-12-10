@@ -87,6 +87,18 @@ export function calculateKdRatio(kills: number, deaths: number): string {
 
 export const BADGE_CATALOG: BadgeDefinition[] = [
   {
+    id: 'beta-tester-20',
+    name: 'Beta Tester Fundador (Top 20)',
+    description:
+      'Condecoração exclusiva e permanente concedida apenas aos 20 primeiros operadores que se alistaram na fase Alpha/Beta do Portal MCB.',
+    requirementText: 'Estar entre os 20 primeiros logins oficiais do portal',
+    rarity: 'Lendária',
+    iconKey: 'crown',
+    checkUnlocked: (p) => Boolean(p.betaTesterNumber && p.betaTesterNumber <= 20),
+    progressText: (p) =>
+      p.betaTesterNumber ? `Pioneiro #${String(p.betaTesterNumber).padStart(2, '0')} / 20` : 'Exclusivo Top 20',
+  },
+  {
     id: 'batismo-fogo',
     name: 'Batismo de Fogo',
     description: 'Sobreviveu às primeiras operações táticas em zonas de conflito intenso no teatro MCB.',

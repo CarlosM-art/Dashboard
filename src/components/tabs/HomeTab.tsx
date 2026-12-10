@@ -480,6 +480,11 @@ export const HomeTab: React.FC = () => {
                                     <Medal className="w-3.5 h-3.5 text-[#F59E0B]" />
                                   )}
                                   {op.nickname}
+                                  {op.betaTesterNumber && op.betaTesterNumber <= 20 && (
+                                    <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/60 text-purple-200">
+                                      BETA #{String(op.betaTesterNumber).padStart(2, '0')}
+                                    </span>
+                                  )}
                                   {op.isPlayingNow && (
                                     <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300">
                                       JOGANDO

@@ -209,6 +209,11 @@ export const PlayerDashboard: React.FC = () => {
                     Fundador • Chave Mestra
                   </span>
                 )}
+                {currentUser.betaTesterNumber && currentUser.betaTesterNumber <= 20 && (
+                  <span className="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/70 text-purple-200 font-mono text-[11px] uppercase font-bold">
+                    ★ Beta Tester #{String(currentUser.betaTesterNumber).padStart(2, '0')}
+                  </span>
+                )}
                 {currentUser.role === 'admin' && !currentUser.isOwner && (
                   <span className="px-2 py-0.5 rounded bg-[#EF4444]/20 border border-[#EF4444]/60 text-red-300 font-mono text-[11px] uppercase">
                     Credencial Admin
