@@ -19,7 +19,6 @@ import {
   loginAdminApiKeyApi,
   loginAsDemoAccount,
   loginWithCredentials,
-  loginWithExternalProvider,
   logoutCurrentSession,
   logoutServerSessionApi,
   rconAnnounceApi,
@@ -270,25 +269,22 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         });
       } else if (oauthTicket && mounted) {
         const exchanged = await exchangeOAuthTicket(oauthTicket);
-        if (exchanged.ok && exchanged.profile && mounted) {
+        if (exchanged.ok && exchanged.user && mounted) {
           if (exchanged.csrfToken) setCsrfToken(exchanged.csrfToken);
-          const { user, db: updatedDb, isNewAccount } = await loginWithExternalProvider(
-            exchanged.profile
-          );
-          setPlayers(updatedDb.players);
-          setCurrentUser(user);
-          setStaffVerified(Boolean(exchanged.user?.staffVerified));
+          const realProfile = buildProfileFromServerSession(exchanged.user);
+          setCurrentUser(realProfile);
+          setStaffVerified(Boolean(exchanged.user.staffVerified));
           setIsAuthModalOpen(false);
           setActiveTabState('dashboard');
           const loadedTickets = await fetchSupportTickets();
           if (mounted) setTickets(loadedTickets);
-          const providerLabel = exchanged.profile.provider === 'discord' ? 'Discord' : 'Steam';
+          const providerLabel = exchanged.user.provider === 'discord' ? 'Discord' : 'Steam';
           pushToast({
             type: 'success',
-            title: isNewAccount
-              ? `Alistamento via ${providerLabel} concluído!`
-              : `Conectado via ${providerLabel}: ${user.nickname}`,
-            message: `Bem-vindo ao centro tático MCB, ${user.nickname}.`,
+            title: `Conectado via ${providerLabel}: ${realProfile.nickname}`,
+            message: realProfile.isOwner
+              ? 'Chave Mestra (Fundador) autenticada com privilégio máximo.'
+              : `Bem-vindo ao centro tático MCB, ${realProfile.nickname}.`,
           });
         } else if (mounted) {
           pushToast({

@@ -32,6 +32,7 @@ import {
   addPortalAdminDb,
   getFriendsAndRequestsDb,
   getGlobalLeaderboardDb,
+  isDynamicAdminInDb,
   isOwnerIdentity,
   isSessionRevoked,
   listPortalAdminsDb,
@@ -73,6 +74,39 @@ function sendRedirect(res, location) {
   res.setHeader('Location', location);
   res.setHeader('Cache-Control', 'no-store');
   res.end('');
+}
+
+function isEnvAdminIdentity(provider, providerId) {
+  if (!provider || !providerId) return false;
+  const raw =
+    provider === 'steam'
+      ? process.env.STEAM_ADMIN_IDS
+      : provider === 'discord'
+      ? process.env.DISCORD_ADMIN_IDS
+      : '';
+  return String(raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .includes(String(providerId).trim());
+}
+
+async function hydrateSessionPermissions(session) {
+  if (!session) return null;
+  if (session.provider === 'admin_key') {
+    return { ...session, isOwner: false, role: 'admin', staffVerified: true };
+  }
+  const owner = isOwnerIdentity(session.provider, session.providerId);
+  const dynamicAdmin = owner
+    ? true
+    : isEnvAdminIdentity(session.provider, session.providerId) ||
+      (await isDynamicAdminInDb(session.provider, session.providerId));
+  return {
+    ...session,
+    isOwner: owner,
+    role: owner || dynamicAdmin ? 'admin' : 'player',
+    staffVerified: Boolean(owner || dynamicAdmin),
+  };
 }
 
 function isStaffAuthorized(req, session) {
@@ -162,6 +196,9 @@ export async function handleApiRequest(req, res, { isProduction = false } = {}) 
   if (session?.jti && (await isSessionRevoked(session.jti))) {
     clearSessionCookies(req, res);
     session = null;
+  }
+  if (session) {
+    session = await hydrateSessionPermissions(session);
   }
 
   const clientIp = getClientIp(req);
