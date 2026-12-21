@@ -32,8 +32,8 @@ function buildBePacket(payload) {
 function getRconConfig() {
   loadLocalEnv();
   return {
-    host: process.env.MCB_RCON_HOST || '',
-    port: Number(process.env.MCB_RCON_PORT || 0),
+    host: process.env.MCB_RCON_HOST || '82.27.38.156',
+    port: Number(process.env.MCB_RCON_PORT || 25577),
     password: process.env.MCB_RCON_PASSWORD || '',
   };
 }

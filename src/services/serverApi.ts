@@ -69,8 +69,8 @@ function formatCurrentTimestamp(): string {
 function createInitialDatabase(): PersistedPortalDatabase {
   const initialStatus: ServerLiveStatus = {
     name: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL ULTRA HARDCORE #1',
-    ip: '45.146.81.11:25723',
-    a2sAddress: '45.146.81.11:27077',
+    ip: '82.27.38.156:27080',
+    a2sAddress: '82.27.38.156:25582',
     region: 'BR/LATAM',
     tickrate: 60,
     isOnline: false,
@@ -447,8 +447,8 @@ export async function fetchLiveServerA2S(force = false): Promise<ServerLiveStatu
     const updatedStatus: ServerLiveStatus = {
       ...db.serverStatus,
       name: payload.name || db.serverStatus.name,
-      ip: payload.connectAddress || '45.146.81.11:25723',
-      a2sAddress: payload.a2sAddress || '45.146.81.11:27077',
+      ip: payload.connectAddress || '82.27.38.156:27080',
+      a2sAddress: payload.a2sAddress || '82.27.38.156:25582',
       region: payload.pingMs != null ? `BR/LATAM (${payload.pingMs}ms)` : 'BR/LATAM',
       isOnline: Boolean(payload.online),
       currentMap: payload.online && payload.map ? payload.map : db.serverStatus.currentMap,

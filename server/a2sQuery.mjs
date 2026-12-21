@@ -1,9 +1,9 @@
 import dgram from 'node:dgram';
 
 export const MCB_SERVER_CONFIG = {
-  host: process.env.MCB_SERVER_HOST || '45.146.81.11',
-  gamePort: Number(process.env.MCB_GAME_PORT || 25723),
-  a2sPort: Number(process.env.MCB_A2S_PORT || 27077),
+  host: process.env.MCB_SERVER_HOST || '82.27.38.156',
+  gamePort: Number(process.env.MCB_GAME_PORT || 27080),
+  a2sPort: Number(process.env.MCB_A2S_PORT || 25582),
   timeoutMs: 3500,
   cacheTtlMs: 5000,
 };

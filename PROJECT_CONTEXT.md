@@ -9,8 +9,8 @@
 
 ## 2. Arquitetura do Portal
 - **Roteador único de API:** `server/apiRouter.mjs` serve tanto produção (`server/index.mjs`) quanto dev (`vite.config.ts`), garantindo paridade total de segurança e rotas.
-- **Telemetria Game Server (Arma Reforger — `45.146.81.11`):**
-  - **Game Port:** `25723` | **UDP A2S:** `27077` (`server/a2sQuery.mjs`, cache 5s).
+- **Telemetria Game Server (Arma Reforger — `82.27.38.156`):**
+  - **Game Port:** `27080` | **UDP A2S:** `25582` (`server/a2sQuery.mjs`, cache 5s).
   - **BattlEye RCON v2:** `25577/UDP` (`server/rconClient.mjs` — `kick`, `ban`, `unban`, `message` só chat via ServerAdminTools, `warnall`/`warnfaction` popup via GM_Tools).
   - **RazeHost Pterodactyl API (100% READ-ONLY / GET):** `server/killfeedService.mjs` (Killfeed UK vs RUS, conexões/GUIDs, chat UK/RUS, bans CGG+SAT, histórico CGG) e `server/consoleLogsService.mjs` (logs console + detector de crash + PDF).
 - **Segurança (OWASP):** `server/security.mjs` (sessões HMAC-SHA256 em cookie `HttpOnly` com `jti`, CSRF via `Origin`/`Referer` + `X-CSRF-Token`, rate limiting por IP, headers `CSP`/`HSTS`/`X-Frame-Options: DENY`/`nosniff`, CORS restritivo, validação estrita de payload/URLs).
