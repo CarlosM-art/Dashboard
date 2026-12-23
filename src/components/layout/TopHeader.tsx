@@ -58,7 +58,7 @@ export const TopHeader: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleCopyIp = async () => {
-    const ip = serverStatus?.ip ?? '82.27.38.156:27080';
+    const ip = serverStatus?.ip ?? '45.146.81.11:27080';
     try {
       await navigator.clipboard.writeText(ip);
     } catch {
@@ -167,7 +167,7 @@ export const TopHeader: React.FC = () => {
           >
             <span className="text-slate-400 hidden sm:inline">IP:</span>
             <span className="text-[#06B6D4] group-hover:text-cyan-300">
-              {serverStatus?.ip ?? '82.27.38.156:27080'}
+              {serverStatus?.ip ?? '45.146.81.11:27080'}
             </span>
             {copiedIp ? (
               <span className="inline-flex items-center gap-1 text-emerald-400 font-sans font-semibold">
