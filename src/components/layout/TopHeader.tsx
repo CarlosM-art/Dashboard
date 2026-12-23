@@ -56,9 +56,46 @@ export const TopHeader: React.FC = () => {
 
   const [copiedIp, setCopiedIp] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [selectedServerId, setSelectedServerId] = useState<string>('ucrania');
+
+  const serversList = serverStatus?.servers?.length
+    ? serverStatus.servers
+    : [
+        {
+          id: 'ucrania',
+          label: 'Ucrânia',
+          online: serverStatus?.isOnline !== false,
+          name: serverStatus?.name ?? 'MCB — Ucrânia',
+          connectAddress: serverStatus?.ip ?? '45.146.81.11:27080',
+          a2sAddress: serverStatus?.a2sAddress ?? '45.146.81.11:25582',
+          map: serverStatus?.currentMap ?? 'Orlivka 7',
+          players: serverStatus?.onlinePlayers ?? 0,
+          maxPlayers: serverStatus?.maxPlayers ?? 128,
+          pingMs: serverStatus?.pingMs ?? null,
+          version: serverStatus?.serverVersion ?? null,
+          queriedAt: '',
+        },
+        {
+          id: 'amazonia',
+          label: 'Amazônia',
+          online: false,
+          name: 'MCB — Amazônia',
+          connectAddress: '45.149.153.59:25636',
+          a2sAddress: '45.149.153.59:17777',
+          map: 'Sincronizando...',
+          players: 0,
+          maxPlayers: 128,
+          pingMs: null,
+          version: null,
+          queriedAt: '',
+        },
+      ];
+
+  const activeServer =
+    serversList.find((s) => s.id === selectedServerId) ?? serversList[0];
 
   const handleCopyIp = async () => {
-    const ip = serverStatus?.ip ?? '45.146.81.11:27080';
+    const ip = activeServer?.connectAddress ?? '45.146.81.11:27080';
     try {
       await navigator.clipboard.writeText(ip);
     } catch {
@@ -78,9 +115,9 @@ export const TopHeader: React.FC = () => {
     setTimeout(() => setCopiedIp(false), 2200);
   };
 
-  const occupancyPct = serverStatus
-    ? Math.min(100, Math.round((serverStatus.onlinePlayers / serverStatus.maxPlayers) * 100))
-    : 68;
+  const occupancyPct = activeServer
+    ? Math.min(100, Math.round((activeServer.players / (activeServer.maxPlayers || 128)) * 100))
+    : 0;
 
   const selectNav = (tab: PortalTab) => {
     setActiveTab(tab);
@@ -92,53 +129,64 @@ export const TopHeader: React.FC = () => {
       {/* WIDGET DE STATUS DO SERVIDOR SEMPRE VISÍVEL NO TOPO */}
       <div className="bg-[#10151C] border-b border-[#232B35] text-xs">
         <div className="max-w-[1520px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-            {/* Indicador Real de Servidor Online / Offline */}
-            {serverStatus?.isOnline !== false ? (
-              <div className="flex items-center gap-2 bg-[#141920] border border-emerald-500/40 px-2.5 py-1 rounded">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-                </span>
-                <span className="font-mono font-semibold tracking-wider text-emerald-400 uppercase">
-                  Servidor Online
-                </span>
-                <span className="hidden md:inline text-slate-400 font-mono">
-                  • {serverStatus?.region ?? 'BR/LATAM'}
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 bg-[#241215] border border-[#EF4444]/60 px-2.5 py-1 rounded">
-                <span className="inline-flex rounded-full h-2.5 w-2.5 bg-[#EF4444]" />
-                <span className="font-mono font-semibold tracking-wider text-[#EF4444] uppercase">
-                  Servidor Offline
-                </span>
-              </div>
-            )}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+            {/* Seletor Ao Vivo: Ucrânia + Amazônia */}
+            <div className="flex items-center gap-1.5">
+              {serversList.map((srv) => {
+                const isSelected = srv.id === activeServer.id;
+                return (
+                  <button
+                    key={srv.id}
+                    type="button"
+                    onClick={() => setSelectedServerId(srv.id)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded border font-mono text-[11px] transition-all ${
+                      isSelected
+                        ? srv.online
+                          ? 'bg-[#141920] border-emerald-500/70 text-white'
+                          : 'bg-[#241215] border-[#EF4444]/70 text-red-200'
+                        : 'bg-[#0B0E11]/70 border-[#232B35] text-slate-400 hover:text-white hover:border-slate-500'
+                    }`}
+                    title={`${srv.label} • ${srv.connectAddress} (${srv.online ? 'Online' : 'Offline'})`}
+                  >
+                    <span
+                      className={`inline-flex rounded-full h-2 w-2 ${
+                        srv.online ? 'bg-emerald-400 animate-pulse' : 'bg-[#EF4444]'
+                      }`}
+                    />
+                    <span className="font-semibold uppercase">{srv.label}</span>
+                    <span className="text-[#06B6D4]">
+                      {srv.players}/{srv.maxPlayers}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* Mapa Atual Real */}
+            {/* Mapa Atual Real do Servidor Selecionado */}
             <div className="flex items-center gap-1.5 text-slate-300">
               <MapPin className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
               <span className="text-slate-500 uppercase tracking-wider text-[11px] hidden sm:inline">
                 Mapa:
               </span>
-              <span className="font-medium text-slate-100 truncate max-w-[200px] sm:max-w-none">
-                {serverStatus?.currentMap ?? 'Orlivka 7'}
+              <span className="font-medium text-slate-100 truncate max-w-[180px] sm:max-w-none">
+                {activeServer.map}
               </span>
             </div>
 
-            {/* Jogadores Online Reais via A2S */}
+            {/* Ocupação & Botão Atualizar A2S */}
             <div className="flex items-center gap-2">
               <Radio className="w-3.5 h-3.5 text-[#06B6D4]" />
-              <span className="font-mono font-semibold text-[#06B6D4]">
-                {serverStatus?.onlinePlayers ?? 0} / {serverStatus?.maxPlayers ?? 128} Online
-              </span>
-              <div className="hidden lg:block w-20 h-1.5 bg-[#0B0E11] border border-[#232B35] rounded-full overflow-hidden">
+              <div className="hidden lg:block w-16 h-1.5 bg-[#0B0E11] border border-[#232B35] rounded-full overflow-hidden">
                 <div
                   className="h-full bg-[#06B6D4] transition-all duration-500"
                   style={{ width: `${occupancyPct}%` }}
                 />
               </div>
+              {activeServer.pingMs != null && (
+                <span className="hidden md:inline font-mono text-[11px] text-slate-400">
+                  {activeServer.pingMs}ms
+                </span>
+              )}
               <button
                 type="button"
                 onClick={refreshServerA2S}
@@ -154,7 +202,7 @@ export const TopHeader: React.FC = () => {
             </div>
           </div>
 
-          {/* Botão de Clique Único para Copiar IP */}
+          {/* Botão de Clique Único para Copiar IP do Servidor Selecionado */}
           <button
             type="button"
             onClick={handleCopyIp}
@@ -163,11 +211,11 @@ export const TopHeader: React.FC = () => {
                 ? 'bg-[#4B6B43]/30 border-[#4B6B43] text-emerald-300'
                 : 'bg-[#141920] border-[#232B35] hover:border-[#06B6D4]/60 text-slate-200'
             }`}
-            title="Clique para copiar o IP do servidor"
+            title={`Clique para copiar o IP de ${activeServer.label}`}
           >
-            <span className="text-slate-400 hidden sm:inline">IP:</span>
+            <span className="text-slate-400 hidden sm:inline">IP ({activeServer.label}):</span>
             <span className="text-[#06B6D4] group-hover:text-cyan-300">
-              {serverStatus?.ip ?? '45.146.81.11:27080'}
+              {activeServer.connectAddress}
             </span>
             {copiedIp ? (
               <span className="inline-flex items-center gap-1 text-emerald-400 font-sans font-semibold">

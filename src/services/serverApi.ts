@@ -13,6 +13,7 @@ import {
   FriendSearchResult,
   GlobalLeaderboardPlayer,
   LiveKillfeedData,
+  LiveServerNode,
   OAuthProvidersStatus,
   PlayerGameSyncData,
   PlayerLinkCodeResponse,
@@ -44,6 +45,7 @@ export interface RealA2sApiPayload {
   pingMs: number | null;
   version: string | null;
   queriedAt: string;
+  servers?: LiveServerNode[];
 }
 
 export interface PersistedPortalDatabase {
@@ -459,6 +461,7 @@ export async function fetchLiveServerA2S(force = false): Promise<ServerLiveStatu
       serverVersion: payload.version,
       isLiveA2S: true,
       lastSyncedAt: new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
+      servers: Array.isArray(payload.servers) ? payload.servers : undefined,
     };
 
     db.serverStatus = updatedStatus;

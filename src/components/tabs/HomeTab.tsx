@@ -29,11 +29,50 @@ export const HomeTab: React.FC = () => {
   } = useServer();
   const [copiedHeroIp, setCopiedHeroIp] = useState(false);
   const [rankingTab, setRankingTab] = useState<'global' | 'session'>('global');
+  const [selectedBriefingId, setSelectedBriefingId] = useState<string>('ucrania');
+
+  const liveServers = serverStatus?.servers?.length
+    ? serverStatus.servers
+    : [
+        {
+          id: 'ucrania',
+          label: 'Ucrânia',
+          online: serverStatus?.isOnline !== false,
+          name: serverStatus?.name ?? 'MCB MODERN CONFLICT BRASIL — UCRÂNIA',
+          connectAddress: serverStatus?.ip ?? '45.146.81.11:27080',
+          a2sAddress: serverStatus?.a2sAddress ?? '45.146.81.11:25582',
+          map: serverStatus?.currentMap ?? 'Orlivka 7',
+          players: serverStatus?.onlinePlayers ?? 0,
+          maxPlayers: serverStatus?.maxPlayers ?? 128,
+          pingMs: serverStatus?.pingMs ?? null,
+          version: serverStatus?.serverVersion ?? null,
+          queriedAt: '',
+        },
+        {
+          id: 'amazonia',
+          label: 'Amazônia',
+          online: false,
+          name: 'MCB MODERN CONFLICT BRASIL — AMAZÔNIA',
+          connectAddress: '45.149.153.59:25636',
+          a2sAddress: '45.149.153.59:17777',
+          map: 'Sincronizando...',
+          players: 0,
+          maxPlayers: 128,
+          pingMs: null,
+          version: null,
+          queriedAt: '',
+        },
+      ];
+
+  const activeBriefing =
+    liveServers.find((s) => s.id === selectedBriefingId) ?? liveServers[0];
+  const totalOnlineAllServers = liveServers.reduce((acc, s) => acc + (s.online ? s.players : 0), 0);
+  const totalMaxAllServers = liveServers.reduce((acc, s) => acc + (s.maxPlayers || 128), 0);
 
   const liveTopOperators = (killfeed?.topKillers ?? []).slice(0, 5);
 
-  const copyIpDirect = async () => {
-    const ip = serverStatus?.ip ?? '45.146.81.11:27080';
+  const copyIpDirect = async (customIp?: string) => {
+    const ip = customIp || activeBriefing.connectAddress || '45.146.81.11:27080';
     try {
       await navigator.clipboard.writeText(ip);
     } catch {
@@ -97,7 +136,7 @@ export const HomeTab: React.FC = () => {
 
               <button
                 type="button"
-                onClick={copyIpDirect}
+                onClick={() => copyIpDirect()}
                 className="inline-flex items-center gap-2.5 px-5 py-3.5 rounded bg-[#141920] hover:bg-[#1A212B] border border-[#232B35] hover:border-[#06B6D4] font-mono text-xs sm:text-sm text-[#06B6D4] transition-all"
               >
                 {copiedHeroIp ? (
@@ -108,7 +147,9 @@ export const HomeTab: React.FC = () => {
                 ) : (
                   <>
                     <Copy className="w-4 h-4 text-slate-400" />
-                    <span>IP Direto: {serverStatus?.ip ?? '45.146.81.11:27080'}</span>
+                    <span>
+                      IP ({activeBriefing.label}): {activeBriefing.connectAddress}
+                    </span>
                   </>
                 )}
               </button>
@@ -118,49 +159,85 @@ export const HomeTab: React.FC = () => {
             <div className="grid grid-cols-3 gap-3 pt-4 max-w-xl">
               <div className="bg-[#141920]/90 border border-[#232B35] rounded p-3">
                 <div className="font-mono font-bold text-xl sm:text-2xl text-[#06B6D4]">
-                  {serverStatus?.onlinePlayers ?? 0}/{serverStatus?.maxPlayers ?? 128}
+                  {totalOnlineAllServers}/{totalMaxAllServers}
                 </div>
                 <div className="font-mono text-[10px] uppercase text-slate-400 mt-0.5">
-                  Jogadores Reais (A2S)
+                  Online (Ucrânia + Amazônia)
                 </div>
               </div>
               <div className="bg-[#141920]/90 border border-[#232B35] rounded p-3">
                 <div className="font-mono font-bold text-xl sm:text-2xl text-[#F59E0B]">
-                  {serverStatus?.pingMs != null ? `${serverStatus.pingMs} ms` : 'Online'}
+                  {activeBriefing.pingMs != null ? `${activeBriefing.pingMs} ms` : 'Online'}
                 </div>
                 <div className="font-mono text-[10px] uppercase text-slate-400 mt-0.5">
-                  Latência UDP Direta
+                  Latência {activeBriefing.label}
                 </div>
               </div>
               <div className="bg-[#141920]/90 border border-[#232B35] rounded p-3">
-                <div className="font-mono font-bold text-xl sm:text-2xl text-emerald-400">15+</div>
+                <div className="font-mono font-bold text-xl sm:text-2xl text-emerald-400">
+                  {liveServers.length} Fronts
+                </div>
                 <div className="font-mono text-[10px] uppercase text-slate-400 mt-0.5">
-                  Patentes &amp; Insígnias
+                  Ucrânia &amp; Amazônia
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Card Tático Lateral: Briefing ao Vivo */}
+          {/* Card Tático Lateral: Briefing ao Vivo (Ucrânia + Amazônia) */}
           <div className="lg:col-span-5">
             <div className="hud-card hud-corners rounded-lg p-6 space-y-5 shadow-2xl">
+              {/* Abas de Seleção de Servidor A2S */}
+              <div className="grid grid-cols-2 gap-2">
+                {liveServers.map((srv) => {
+                  const selected = srv.id === activeBriefing.id;
+                  return (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      onClick={() => setSelectedBriefingId(srv.id)}
+                      className={`flex items-center justify-between px-3 py-2 rounded border font-mono text-xs transition-all ${
+                        selected
+                          ? 'bg-[#4B6B43]/30 border-[#4B6B43] text-white'
+                          : 'bg-[#0B0E11] border-[#232B35] text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            srv.online ? 'bg-emerald-400 animate-pulse' : 'bg-[#EF4444]'
+                          }`}
+                        />
+                        {srv.label}
+                      </span>
+                      <span className="text-[#06B6D4]">
+                        {srv.players}/{srv.maxPlayers}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex items-center justify-between border-b border-[#232B35] pb-3 gap-2">
                 <div className="min-w-0">
                   <div className="font-mono text-[10px] uppercase tracking-widest text-[#06B6D4]">
-                    TELEMETRIA A2S REAL // {serverStatus?.a2sAddress ?? '45.146.81.11:25582'}
+                    TELEMETRIA A2S ({activeBriefing.label.toUpperCase()}) // {activeBriefing.a2sAddress}
                   </div>
-                  <h2 className="font-display font-bold text-lg sm:text-xl text-white mt-0.5 truncate" title={serverStatus?.name}>
-                    {serverStatus?.name ?? 'MCB MODERN CONFLICT BRASIL #1'}
+                  <h2
+                    className="font-display font-bold text-lg sm:text-xl text-white mt-0.5 truncate"
+                    title={activeBriefing.name}
+                  >
+                    {activeBriefing.name}
                   </h2>
                 </div>
                 <span
                   className={`px-2.5 py-1 rounded border font-mono text-[11px] shrink-0 ${
-                    serverStatus?.isOnline !== false
+                    activeBriefing.online
                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                       : 'bg-[#EF4444]/20 border-[#EF4444]/60 text-red-300'
                   }`}
                 >
-                  {serverStatus?.isOnline !== false ? 'ONLINE' : 'OFFLINE'}
+                  {activeBriefing.online ? 'ONLINE' : 'OFFLINE'}
                 </span>
               </div>
 
@@ -168,21 +245,24 @@ export const HomeTab: React.FC = () => {
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
                   <span className="text-slate-400">MAPA / CENÁRIO REAL:</span>
                   <span className="text-[#F59E0B] font-semibold text-right">
-                    {serverStatus?.currentMap}
+                    {activeBriefing.map}
                   </span>
                 </div>
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
                   <span className="text-slate-400">JOGADORES CONECTADOS:</span>
                   <span className="text-[#06B6D4] font-bold">
-                    {serverStatus?.onlinePlayers ?? 0} / {serverStatus?.maxPlayers ?? 128}
+                    {activeBriefing.players} / {activeBriefing.maxPlayers}
                   </span>
                 </div>
                 <div className="flex justify-between py-2 px-3 rounded bg-[#0B0E11] border border-[#232B35]">
-                  <span className="text-slate-400">VERSÃO ARMA REFORGER:</span>
-                  <span className="text-emerald-400">
-                    {serverStatus?.serverVersion ? `v${serverStatus.serverVersion}` : 'Sincronizado'}
-                    {serverStatus?.lastSyncedAt ? ` • ${serverStatus.lastSyncedAt}` : ''}
-                  </span>
+                  <span className="text-slate-400">IP DE CONEXÃO DIRETA:</span>
+                  <button
+                    type="button"
+                    onClick={() => copyIpDirect(activeBriefing.connectAddress)}
+                    className="text-emerald-400 hover:text-emerald-300 underline decoration-dotted"
+                  >
+                    {activeBriefing.connectAddress}
+                  </button>
                 </div>
               </div>
 

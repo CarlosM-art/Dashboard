@@ -368,6 +368,21 @@ export interface GlobalLeaderboardPlayer {
   isPlayingNow: boolean;
 }
 
+export interface LiveServerNode {
+  id: string;
+  label: string;
+  online: boolean;
+  name: string;
+  connectAddress: string;
+  a2sAddress: string;
+  map: string;
+  players: number;
+  maxPlayers: number;
+  pingMs: number | null;
+  version: string | null;
+  queriedAt: string;
+}
+
 export interface ServerLiveStatus {
   name: string;
   ip: string;
@@ -385,6 +400,7 @@ export interface ServerLiveStatus {
   serverVersion?: string | null;
   isLiveA2S?: boolean;
   lastSyncedAt?: string;
+  servers?: LiveServerNode[];
 }
 
 export type TicketCategory =

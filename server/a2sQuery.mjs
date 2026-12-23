@@ -1,9 +1,26 @@
 import dgram from 'node:dgram';
 
+export const MCB_SERVERS = [
+  {
+    id: 'ucrania',
+    label: 'Ucrânia',
+    defaultName: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL — UCRÂNIA',
+    host: process.env.MCB_SERVER_HOST || '45.146.81.11',
+    gamePort: Number(process.env.MCB_GAME_PORT || 27080),
+    a2sPort: Number(process.env.MCB_A2S_PORT || 25582),
+  },
+  {
+    id: 'amazonia',
+    label: 'Amazônia',
+    defaultName: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL — AMAZÔNIA',
+    host: process.env.MCB_AMAZONIA_HOST || '45.149.153.59',
+    gamePort: Number(process.env.MCB_AMAZONIA_GAME_PORT || 25636),
+    a2sPort: Number(process.env.MCB_AMAZONIA_A2S_PORT || 17777),
+  },
+];
+
 export const MCB_SERVER_CONFIG = {
-  host: process.env.MCB_SERVER_HOST || '45.146.81.11',
-  gamePort: Number(process.env.MCB_GAME_PORT || 27080),
-  a2sPort: Number(process.env.MCB_A2S_PORT || 25582),
+  ...MCB_SERVERS[0],
   timeoutMs: 3500,
   cacheTtlMs: 5000,
 };
@@ -23,11 +40,12 @@ function readCString(buf, offset) {
   };
 }
 
-function queryA2SOnce({ host, a2sPort, gamePort, timeoutMs }) {
+function queryA2SOnce({ id, label, defaultName, host, a2sPort, gamePort, timeoutMs }) {
   return new Promise((resolve) => {
     const client = dgram.createSocket('udp4');
     let settled = false;
     const startTime = Date.now();
+    const fallbackName = defaultName || '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL';
 
     const basePayload = Buffer.concat([
       Buffer.from([0xff, 0xff, 0xff, 0xff, 0x54]),
@@ -48,8 +66,10 @@ function queryA2SOnce({ host, a2sPort, gamePort, timeoutMs }) {
 
     const timer = setTimeout(() => {
       finish({
+        id,
+        label,
         online: false,
-        name: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL ULTRA HARDCORE #1',
+        name: fallbackName,
         connectAddress: `${host}:${gamePort}`,
         a2sAddress: `${host}:${a2sPort}`,
         map: 'Indisponível (Servidor Offline / Reiniciando)',
@@ -64,8 +84,10 @@ function queryA2SOnce({ host, a2sPort, gamePort, timeoutMs }) {
 
     client.on('error', () => {
       finish({
+        id,
+        label,
         online: false,
-        name: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL ULTRA HARDCORE #1',
+        name: fallbackName,
         connectAddress: `${host}:${gamePort}`,
         a2sAddress: `${host}:${a2sPort}`,
         map: 'Sem resposta UDP',
@@ -117,8 +139,10 @@ function queryA2SOnce({ host, a2sPort, gamePort, timeoutMs }) {
           const version = offset < msg.length ? readCString(msg, offset).value : null;
 
           finish({
+            id,
+            label,
             online: true,
-            name: name.value || '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL',
+            name: name.value || fallbackName,
             connectAddress: `${host}:${gamePort}`,
             a2sAddress: `${host}:${a2sPort}`,
             map: map.value || 'Em Operação',
@@ -133,8 +157,10 @@ function queryA2SOnce({ host, a2sPort, gamePort, timeoutMs }) {
         }
       } catch {
         finish({
+          id,
+          label,
           online: false,
-          name: '[BRASIL/LATAM] MCB MODERN CONFLICT BRASIL ULTRA HARDCORE #1',
+          name: fallbackName,
           connectAddress: `${host}:${gamePort}`,
           a2sAddress: `${host}:${a2sPort}`,
           map: 'Erro ao decodificar pacote A2S',
@@ -162,8 +188,17 @@ export async function getLiveMcbServerStatus(forceRefresh = false) {
     return inflightPromise;
   }
 
-  inflightPromise = queryA2SOnce(MCB_SERVER_CONFIG)
-    .then((data) => {
+  inflightPromise = Promise.all(
+    MCB_SERVERS.map((srv) =>
+      queryA2SOnce({ ...srv, timeoutMs: MCB_SERVER_CONFIG.timeoutMs })
+    )
+  )
+    .then((servers) => {
+      const primary = servers[0];
+      const data = {
+        ...primary,
+        servers,
+      };
       cachedResponse = data;
       cachedAt = Date.now();
       inflightPromise = null;
